@@ -3356,6 +3356,18 @@ document.addEventListener("click", async e => {
   if(t.id === "goAuth" || t.id === "hoyGoAuth"){ openAuth("up"); show("progreso"); }
   if(t.id === "logout"){ if(!confirm("¿Cerrar sesión? Tus datos quedan guardados en la nube y también en este celular.")) return; await pushNow(); await sb.auth.signOut(); ME = null; MYCOACH = null; AMCOACH = null; stopMsgSub(); renderCloud(); toast("Sesión cerrada"); }
   if(t.id === "linkMe"){ const c = ($("codeIn").value||"").trim(); if(!c) return toast("Escribí el código");
+    // Verificar si el código es propio (self-link: entrenadora que se vincula a sí misma)
+    if(AMCOACH){
+      const { data: selfInv } = await sb.from("invites").select("coach_id,payload").eq("code", c.toUpperCase()).maybeSingle();
+      if(selfInv && selfInv.coach_id === ME.id){
+        // Insertar link directamente sin pasar por el RPC que bloquea auto-vínculo
+        const { error: le } = await sb.from("links").upsert({coach_id:ME.id, student_id:ME.id}, {onConflict:"coach_id,student_id"});
+        if(le){ toast("No se pudo vincular"); return; }
+        // Marcar el invite como usado
+        await sb.from("invites").update({used_by: ME.id}).eq("code", c.toUpperCase());
+        await loadRoles(); startMsgSub(); await pushNow(); await pullPlanOrInvite(c); renderCloud(); toast("¡Listo! Tu plan está cargado 💪"); return;
+      }
+    }
     const { data, error } = await sb.rpc("link_with_code", {p_code:c});
     if(error){ toast(/bad_code/.test(error.message) ? "Ese código no existe. Revisalo con tu entrenadora." : /used_code/.test(error.message) ? "Ese código ya fue usado. Pedile uno nuevo a tu entrenadora." : /self/.test(error.message) ? "Ese código lo generaste vos" : "No se pudo vincular"); return; }
     await loadRoles(); startMsgSub(); await pushNow(); await pullPlanOrInvite(c); renderCloud(); toast("¡Listo! Te vinculaste con " + data + " 💪"); }
@@ -3552,9 +3564,9 @@ function openStu(id){
       CS = JSON.parse(JSON.stringify(S.coach.students[name]));
     } else {
       CS = blankStudent(); CS.n = name;
-      // Si tiene plan cloud, precargarlo
-      if(d.plan){ try{ CS.p = JSON.parse(JSON.stringify(d.plan)); CS.mod = d.plan.mod ? {e:+d.plan.mod.e||1,c:+d.plan.mod.c||1,a:+d.plan.mod.a||0} : {e:1,c:1,a:0}; }catch(ex){} }
     }
+    // Siempre priorizar el plan de la nube (puede tener días Run que el local no tiene)
+    if(d.plan){ try{ CS.p = JSON.parse(JSON.stringify(d.plan)); CS.mod = d.plan.mod ? {e:+d.plan.mod.e||1,c:+d.plan.mod.c||1,a:+d.plan.mod.a||0} : {e:1,c:1,a:0}; }catch(ex){} }
     fillCoach(); $("ovCoach").classList.add("open"); renderCoachCloud();
   };
   $("stuUnlink").onclick = async () => { if(!confirm(`¿Desvincular a ${s.name}? Ya no vas a ver su progreso.`)) return; await sb.from("links").delete().eq("coach_id", ME.id).eq("student_id", id); $("ovStu").classList.remove("open"); renderCoachCloud(); toast("Alumno desvinculado"); };
