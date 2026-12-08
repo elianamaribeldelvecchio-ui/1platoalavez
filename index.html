@@ -3192,6 +3192,7 @@ const SB_KEY = "sb_publishable_XRu2zEnvCHGGn7ZVtctAKg_cKpOAQoU";
 let sb = null, ME = null, MYCOACH = null, AMCOACH = null, CLOUD_ERR = "";
 let pushT = null, lastPush = 0, pushing = false, chatCtx = null, msgSub = null, UNREAD = {};
 let cloudStus = [];
+window._recetasOk = false; // por defecto sin acceso; se activa en cloudInit si la alumna tiene permiso
 
 /* --- guardar: además de este celular, a la nube --- */
 const _saveLocal = save;
