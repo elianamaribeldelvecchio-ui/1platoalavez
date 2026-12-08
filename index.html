@@ -312,6 +312,37 @@ details.hisw>summary{font-weight:700;font-size:.9rem}
 /* botón de replay del tour */
 #tourReplayBtn{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));right:14px;z-index:35;width:40px;height:40px;border-radius:50%;background:var(--ink);color:#fff;font-size:1.1rem;box-shadow:0 3px 10px rgba(0,0,0,.2);display:none;align-items:center;justify-content:center;border:none;cursor:pointer}
 #tourReplayBtn.visible{display:flex}
+
+/* ===== RECETAS ===== */
+.rec-search{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:13px;background:var(--card);font:inherit;font-size:.95rem;margin-bottom:10px;color:var(--ink)}
+.rec-cats{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:14px;scrollbar-width:none}
+.rec-cats::-webkit-scrollbar{display:none}
+.rec-cat-btn{flex:none;padding:7px 14px;border:1px solid var(--line);border-radius:20px;background:var(--card);font-size:.8rem;font-weight:600;color:var(--muted);white-space:nowrap}
+.rec-cat-btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.rec-card{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.rec-card-head{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.rec-card-head .rec-nm{font-weight:700;font-size:.92rem;line-height:1.3;flex:1;padding-right:8px}
+.rec-card-head .rec-cat-tag{font-size:.68rem;font-weight:700;padding:3px 9px;border-radius:20px;background:var(--accent-soft);color:var(--accent);white-space:nowrap;flex:none}
+.rec-card-head .rec-cat-tag.wm{background:var(--warm-soft);color:var(--warm)}
+.rec-card-head .rec-arr{color:var(--muted);font-size:.9rem;margin-left:4px;flex:none;transition:transform .2s}
+.rec-card.open .rec-arr{transform:rotate(180deg)}
+.rec-kcal-row{display:flex;gap:6px;padding:0 14px 10px;margin-top:-4px}
+.rec-kcal{flex:1;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:5px 6px;text-align:center;font-size:.7rem}
+.rec-kcal b{display:block;font-family:'Fraunces',serif;font-size:1rem;color:var(--warm)}
+.rec-kcal span{color:var(--muted);font-size:.65rem}
+.rec-body{padding:0 14px 14px;display:none}
+.rec-card.open .rec-body{display:block}
+.rec-steps{font-size:.82rem;line-height:1.5;color:var(--ink);margin-bottom:12px}
+.rec-steps b{color:var(--accent)}
+.rec-tbl-title{font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:10px 0 4px}
+.rec-size-tabs{display:flex;gap:6px;margin-bottom:8px}
+.rec-size-tab{flex:1;padding:7px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:.8rem;font-weight:700;color:var(--muted)}
+.rec-size-tab.on{background:var(--warm);border-color:var(--warm);color:#fff}
+.rec-ing-tbl{width:100%;border-collapse:collapse;font-size:.8rem}
+.rec-ing-tbl th,.rec-ing-tbl td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+.rec-ing-tbl th:first-child,.rec-ing-tbl td:first-child{text-align:left;white-space:normal}
+.rec-ing-tbl th{color:var(--muted);font-weight:700;font-size:.68rem;text-transform:uppercase}
+.rec-empty{text-align:center;color:var(--muted);padding:30px 10px;font-size:.9rem}
 </style>
 </head>
 <body>
@@ -406,11 +437,20 @@ details.hisw>summary{font-weight:700;font-size:.9rem}
 
   <p class="note">Los valores son aproximados y sirven como guía. Tus datos se guardan solo en este dispositivo y navegador. Si tenés alguna condición de salud, consultá con un profesional antes de cambiar tu alimentación.</p>
   </section>
+
+  <section class="view" id="v-recetas" hidden>
+    <h2 class="sec-title"><span class="one">1</span> <span class="alv">receta</span> a la vez</h2>
+    <p style="font-size:.82rem;color:var(--accent);margin:-8px 2px 12px;font-family:'Fraunces',serif">Platos de la <b>Guía 1DZ</b> · S / M / L</p>
+    <input class="rec-search" type="search" id="recSearch" placeholder="🔍 Buscar receta…" autocomplete="off">
+    <div class="rec-cats" id="recCats"></div>
+    <div id="recList"></div>
+  </section>
 </div>
 <nav class="nav" id="nav">
   <button data-v="hoy" class="on"><span class="i">🏠</span>Hoy</button>
   <button data-v="entreno"><span class="i">🏋️</span>Entreno</button>
   <button data-v="comidas"><span class="i">🍽️</span>Comidas</button>
+  <button data-v="recetas"><span class="i">📖</span>Recetas</button>
   <button data-v="habitos"><span class="i">🌙</span>Hábitos</button>
   <button data-v="progreso"><span class="i">📈</span>Progreso</button>
 </nav>
@@ -3798,6 +3838,1217 @@ if(firstRun && !PENDING){
   /* lanzar tour de bienvenida en primer uso */
   setTimeout(function(){ if(window._tourStart) window._tourStart(); }, 600);
 }
+
+/* ===================================================
+   RECETAS 1DZ — Guía de Platos
+   ================================================= */
+(function(){
+  /* Colores de categoría */
+  const CAT_COLOR = {
+    "Desayunos y meriendas": false,
+    "Con pollo": false,
+    "Con carne vacuna": false,
+    "Con cerdo": false,
+    "Con pescado": false,
+    "Vegetarianos": false,
+    "Veganos": false,
+    "Ensaladas completas": false,
+    "Tartas": true,
+    "Empanadas": true,
+  };
+
+  /* ---- DATA ---- */
+  const RECETAS = [
+    /* ============ DESAYUNOS Y MERIENDAS ============ */
+    {id:"d1",cat:"Desayunos y meriendas",n:"Huevos revueltos con tostadas y palta",
+     kcal:{S:246,M:350,L:446},
+     pasos:["Batí los huevos con sal y pimienta y revolvé a fuego bajo hasta que estén apenas cremosos.",
+            "Tostá el pan, untá la palta y servilo con los huevos revueltos encima."],
+     ing:{
+       S:[{a:"Huevo",b:"1 unidad (50 g crudo)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Pan integral (tostada)",b:"30 g",c:"75 kcal",d:"P 2 g",e:"C 14 g",f:"G 1 g"},
+          {a:"Palta",b:"40 g",c:"64 kcal",d:"P 1 g",e:"C 2 g",f:"G 6 g"},
+          {a:"Tomate cherry",b:"50 g",c:"10 kcal",d:"P 0 g",e:"C 2 g",f:"G 0 g"}],
+       M:[{a:"Huevo",b:"2 unidades (100 g crudo)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Pan integral (tostadas)",b:"45 g",c:"113 kcal",d:"P 4 g",e:"C 21 g",f:"G 1 g"},
+          {a:"Palta",b:"50 g",c:"80 kcal",d:"P 1 g",e:"C 3 g",f:"G 7 g"},
+          {a:"Tomate cherry",b:"60 g",c:"12 kcal",d:"P 0 g",e:"C 2 g",f:"G 0 g"}],
+       L:[{a:"Huevo",b:"3 unidades (150 g crudo)",c:"210 kcal",d:"P 18 g",e:"C 0 g",f:"G 15 g"},
+          {a:"Pan integral (tostadas)",b:"60 g",c:"150 kcal",d:"P 5 g",e:"C 28 g",f:"G 1 g"},
+          {a:"Palta",b:"50 g",c:"80 kcal",d:"P 1 g",e:"C 3 g",f:"G 7 g"},
+          {a:"Tomate cherry",b:"60 g",c:"12 kcal",d:"P 0 g",e:"C 2 g",f:"G 0 g"}]}},
+
+    {id:"d2",cat:"Desayunos y meriendas",n:"Omelette de espinaca y queso con tostada",
+     kcal:{S:250,M:349,L:451},
+     pasos:["Batí los huevos, agregá espinaca picada y queso rallado; cocinalo en sartén con rocío vegetal a fuego medio.",
+            "Plegá el omelette cuando esté firme y servilo con la tostada de pan integral."],
+     ing:{
+       S:[{a:"Huevo",b:"2 und (100 g crudo)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Espinaca",b:"50 g",c:"10 kcal",d:"P 1 g",e:"C 1 g",f:"G 0 g"},
+          {a:"Queso rallado magro",b:"10 g",c:"36 kcal",d:"P 3 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Pan integral",b:"25 g",c:"63 kcal",d:"P 2 g",e:"C 11 g",f:"G 1 g"}],
+       M:[{a:"Huevo",b:"2 und (100 g crudo)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Espinaca",b:"50 g",c:"10 kcal",d:"P 1 g",e:"C 1 g",f:"G 0 g"},
+          {a:"Queso rallado magro",b:"20 g",c:"72 kcal",d:"P 6 g",e:"C 0 g",f:"G 4 g"},
+          {a:"Pan integral",b:"45 g",c:"113 kcal",d:"P 4 g",e:"C 21 g",f:"G 1 g"}],
+       L:[{a:"Huevo",b:"3 und (150 g crudo)",c:"210 kcal",d:"P 18 g",e:"C 0 g",f:"G 15 g"},
+          {a:"Espinaca",b:"60 g",c:"12 kcal",d:"P 2 g",e:"C 1 g",f:"G 0 g"},
+          {a:"Queso rallado magro",b:"25 g",c:"90 kcal",d:"P 7 g",e:"C 0 g",f:"G 6 g"},
+          {a:"Pan integral",b:"55 g",c:"138 kcal",d:"P 5 g",e:"C 26 g",f:"G 1 g"}]}},
+
+    {id:"d3",cat:"Desayunos y meriendas",n:"Wrap de huevo, espinaca y queso",
+     kcal:{S:255,M:353,L:455},
+     pasos:["Cocinás el huevo revuelto con espinaca y queso (igual que el omelette).",
+            "Lo enrollás en una tortilla de arroz o salvado y lo podés comer tibio."],
+     ing:{
+       S:[{a:"Huevo",b:"2 und (100 g crudo)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Espinaca",b:"30 g",c:"6 kcal",d:"P 1 g",e:"C 1 g",f:"G 0 g"},
+          {a:"Queso port salut descremado",b:"20 g",c:"46 kcal",d:"P 4 g",e:"C 0 g",f:"G 3 g"},
+          {a:"Tortilla de arroz/salvado",b:"25 g (1 unidad)",c:"63 kcal",d:"P 1 g",e:"C 13 g",f:"G 1 g"}],
+       M:[{a:"Huevo",b:"2 und (100 g crudo)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Espinaca",b:"40 g",c:"8 kcal",d:"P 1 g",e:"C 1 g",f:"G 0 g"},
+          {a:"Queso port salut descremado",b:"30 g",c:"69 kcal",d:"P 6 g",e:"C 0 g",f:"G 4 g"},
+          {a:"Tortilla de arroz/salvado",b:"50 g (2 unds)",c:"126 kcal",d:"P 2 g",e:"C 26 g",f:"G 2 g"}],
+       L:[{a:"Huevo",b:"3 und (150 g crudo)",c:"210 kcal",d:"P 18 g",e:"C 0 g",f:"G 15 g"},
+          {a:"Espinaca",b:"50 g",c:"10 kcal",d:"P 1 g",e:"C 1 g",f:"G 0 g"},
+          {a:"Queso port salut descremado",b:"40 g",c:"92 kcal",d:"P 8 g",e:"C 0 g",f:"G 6 g"},
+          {a:"Tortilla de arroz/salvado",b:"50 g (2 unds)",c:"126 kcal",d:"P 2 g",e:"C 26 g",f:"G 2 g"}]}},
+
+    {id:"d4",cat:"Desayunos y meriendas",n:"Muffins de huevo y verduras con fruta",
+     kcal:{S:251,M:349,L:451},
+     pasos:["Batí huevos con verduras picadas (morrón, cebolla, espinaca), condimentá y volcá en moldes para muffins. Horneá a 180°C por 15-18 min.",
+            "Servís con la porción de fruta fresca elegida."],
+     ing:{
+       S:[{a:"Huevo",b:"2 und (100 g crudo)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Morrón/cebolla/espinaca",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Banana o manzana",b:"100 g",c:"89 kcal",d:"P 1 g",e:"C 23 g",f:"G 0 g"}],
+       M:[{a:"Huevo",b:"3 und (150 g crudo)",c:"210 kcal",d:"P 18 g",e:"C 0 g",f:"G 15 g"},
+          {a:"Morrón/cebolla/espinaca",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Banana o manzana",b:"130 g",c:"116 kcal",d:"P 1 g",e:"C 30 g",f:"G 0 g"}],
+       L:[{a:"Huevo",b:"4 und (200 g crudo)",c:"280 kcal",d:"P 24 g",e:"C 0 g",f:"G 20 g"},
+          {a:"Morrón/cebolla/espinaca",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Banana o manzana",b:"160 g",c:"143 kcal",d:"P 1 g",e:"C 37 g",f:"G 0 g"}]}},
+
+    {id:"d5",cat:"Desayunos y meriendas",n:"Tortilla de avena salada con tomate",
+     kcal:{S:250,M:345,L:442},
+     pasos:["Mezclá avena, huevo, sal y condimentos a gusto; cocinalo en sartén antiadherente con rocío vegetal como si fuera una panqueca gruesa.",
+            "Servís con rodajas de tomate y lo que tengas: queso, atún, palta."],
+     ing:{
+       S:[{a:"Avena (cruda)",b:"30 g",c:"114 kcal",d:"P 4 g",e:"C 20 g",f:"G 2 g"},
+          {a:"Huevo",b:"1 und (50 g crudo)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Clara de huevo",b:"60 g (2 claras)",c:"30 kcal",d:"P 7 g",e:"C 0 g",f:"G 0 g"},
+          {a:"Tomate",b:"120 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"}],
+       M:[{a:"Avena (cruda)",b:"40 g",c:"152 kcal",d:"P 5 g",e:"C 27 g",f:"G 3 g"},
+          {a:"Huevo",b:"2 und (100 g crudo)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Tomate",b:"120 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"}],
+       L:[{a:"Avena (cruda)",b:"55 g",c:"209 kcal",d:"P 7 g",e:"C 37 g",f:"G 4 g"},
+          {a:"Huevo",b:"2 und (100 g crudo)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Tomate",b:"120 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"}]}},
+
+    {id:"d6",cat:"Desayunos y meriendas",n:"Tostadas con atún, ricota y tomate",
+     kcal:{S:247,M:352,L:452},
+     pasos:["Mezclá atún al natural escurrido con ricota light y un toque de limón.",
+            "Untalo sobre las tostadas de pan integral y agregá rodajas de tomate arriba."],
+     ing:{
+       S:[{a:"Atún al natural (escurrido)",b:"60 g",c:"63 kcal",d:"P 14 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Ricota light",b:"40 g",c:"46 kcal",d:"P 4 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Pan integral",b:"50 g (2 tostadas)",c:"125 kcal",d:"P 4 g",e:"C 23 g",f:"G 1 g"},
+          {a:"Tomate",b:"80 g",c:"16 kcal",d:"P 1 g",e:"C 3 g",f:"G 0 g"}],
+       M:[{a:"Atún al natural (escurrido)",b:"80 g",c:"84 kcal",d:"P 19 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Ricota light",b:"50 g",c:"58 kcal",d:"P 5 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Pan integral",b:"75 g (3 tostadas)",c:"188 kcal",d:"P 6 g",e:"C 35 g",f:"G 2 g"},
+          {a:"Tomate",b:"80 g",c:"16 kcal",d:"P 1 g",e:"C 3 g",f:"G 0 g"}],
+       L:[{a:"Atún al natural (escurrido)",b:"100 g",c:"105 kcal",d:"P 23 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Ricota light",b:"60 g",c:"69 kcal",d:"P 6 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Pan integral",b:"100 g (4 tostadas)",c:"250 kcal",d:"P 8 g",e:"C 46 g",f:"G 2 g"},
+          {a:"Tomate",b:"120 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"}]}},
+
+    {id:"d7",cat:"Desayunos y meriendas",n:"Tostado de jamón y queso con café con leche",
+     kcal:{S:250,M:350,L:448},
+     pasos:["Armá el tostado con pan integral, jamón cocido sin grasa visible y queso descremado en feta; tostalo en plancha o sandwichera.",
+            "Acompañá con café con leche o leche descremada/vegetal."],
+     ing:{
+       S:[{a:"Pan integral",b:"40 g (2 fetas)",c:"100 kcal",d:"P 3 g",e:"C 18 g",f:"G 1 g"},
+          {a:"Jamón cocido sin grasa",b:"40 g",c:"44 kcal",d:"P 7 g",e:"C 1 g",f:"G 1 g"},
+          {a:"Queso descremado en feta",b:"20 g",c:"46 kcal",d:"P 4 g",e:"C 0 g",f:"G 3 g"},
+          {a:"Leche descremada",b:"200 ml",c:"66 kcal",d:"P 7 g",e:"C 10 g",f:"G 0 g"}],
+       M:[{a:"Pan integral",b:"60 g (3 fetas)",c:"150 kcal",d:"P 5 g",e:"C 27 g",f:"G 2 g"},
+          {a:"Jamón cocido sin grasa",b:"60 g",c:"66 kcal",d:"P 10 g",e:"C 1 g",f:"G 2 g"},
+          {a:"Queso descremado en feta",b:"30 g",c:"69 kcal",d:"P 6 g",e:"C 0 g",f:"G 4 g"},
+          {a:"Leche descremada",b:"200 ml",c:"66 kcal",d:"P 7 g",e:"C 10 g",f:"G 0 g"}],
+       L:[{a:"Pan integral",b:"80 g (4 fetas)",c:"200 kcal",d:"P 7 g",e:"C 36 g",f:"G 2 g"},
+          {a:"Jamón cocido sin grasa",b:"80 g",c:"88 kcal",d:"P 14 g",e:"C 1 g",f:"G 2 g"},
+          {a:"Queso descremado en feta",b:"40 g",c:"92 kcal",d:"P 8 g",e:"C 0 g",f:"G 6 g"},
+          {a:"Leche descremada",b:"200 ml",c:"66 kcal",d:"P 7 g",e:"C 10 g",f:"G 0 g"}]}},
+
+    {id:"d8",cat:"Desayunos y meriendas",n:"Tostadas con palta, queso y tomate",
+     kcal:{S:252,M:349,L:448},
+     pasos:["Tostá el pan integral y untá con palta pisada con limón y sal.",
+            "Agregá fetas de queso descremado y rodajas de tomate fresco."],
+     ing:{
+       S:[{a:"Pan integral",b:"40 g",c:"100 kcal",d:"P 3 g",e:"C 18 g",f:"G 1 g"},
+          {a:"Palta",b:"50 g",c:"80 kcal",d:"P 1 g",e:"C 3 g",f:"G 7 g"},
+          {a:"Queso descremado en feta",b:"30 g",c:"69 kcal",d:"P 6 g",e:"C 0 g",f:"G 4 g"},
+          {a:"Tomate",b:"80 g",c:"16 kcal",d:"P 1 g",e:"C 3 g",f:"G 0 g"}],
+       M:[{a:"Pan integral",b:"55 g",c:"138 kcal",d:"P 5 g",e:"C 25 g",f:"G 2 g"},
+          {a:"Palta",b:"60 g",c:"96 kcal",d:"P 1 g",e:"C 4 g",f:"G 9 g"},
+          {a:"Queso descremado en feta",b:"40 g",c:"92 kcal",d:"P 8 g",e:"C 0 g",f:"G 6 g"},
+          {a:"Tomate",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"}],
+       L:[{a:"Pan integral",b:"70 g",c:"175 kcal",d:"P 6 g",e:"C 32 g",f:"G 2 g"},
+          {a:"Palta",b:"70 g",c:"112 kcal",d:"P 1 g",e:"C 5 g",f:"G 10 g"},
+          {a:"Queso descremado en feta",b:"50 g",c:"115 kcal",d:"P 10 g",e:"C 0 g",f:"G 7 g"},
+          {a:"Tomate",b:"120 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"}]}},
+
+    {id:"d9",cat:"Desayunos y meriendas",n:"Wrap de pollo y vegetales",
+     kcal:{S:252,M:351,L:453},
+     pasos:["Cocinás la pechuga a la plancha, cortala en tiras y mezclala con vegetales frescos (lechuga, tomate, zanahoria rallada).",
+            "Enrollalo en la tortilla con un toque de mostaza o yogur y queso untable."],
+     ing:{
+       S:[{a:"Pechuga de pollo (cruda)",b:"70 g",c:"77 kcal",d:"P 16 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Tortilla de arroz/salvado",b:"25 g (1 und)",c:"63 kcal",d:"P 1 g",e:"C 13 g",f:"G 1 g"},
+          {a:"Lechuga, tomate, zanahoria",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Queso untable light",b:"20 g",c:"30 kcal",d:"P 2 g",e:"C 1 g",f:"G 2 g"}],
+       M:[{a:"Pechuga de pollo (cruda)",b:"100 g",c:"110 kcal",d:"P 23 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Tortilla de arroz/salvado",b:"50 g (2 unds)",c:"126 kcal",d:"P 2 g",e:"C 26 g",f:"G 2 g"},
+          {a:"Lechuga, tomate, zanahoria",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Queso untable light",b:"30 g",c:"45 kcal",d:"P 3 g",e:"C 2 g",f:"G 3 g"}],
+       L:[{a:"Pechuga de pollo (cruda)",b:"130 g",c:"143 kcal",d:"P 30 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Tortilla de arroz/salvado",b:"75 g (3 unds)",c:"189 kcal",d:"P 3 g",e:"C 39 g",f:"G 3 g"},
+          {a:"Lechuga, tomate, zanahoria",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Queso untable light",b:"30 g",c:"45 kcal",d:"P 3 g",e:"C 2 g",f:"G 3 g"}]}},
+
+    {id:"d10",cat:"Desayunos y meriendas",n:"Tostadas con ricota, tomate y albahaca + café",
+     kcal:{S:248,M:350,L:453},
+     pasos:["Untá las tostadas con ricota light; ponele rodajas de tomate fresco y hojas de albahaca.",
+            "Tomalo con café solo o café con leche descremada."],
+     ing:{
+       S:[{a:"Pan integral",b:"45 g",c:"113 kcal",d:"P 4 g",e:"C 21 g",f:"G 1 g"},
+          {a:"Ricota light",b:"60 g",c:"69 kcal",d:"P 6 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Tomate",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"130 ml",c:"43 kcal",d:"P 5 g",e:"C 6 g",f:"G 0 g"}],
+       M:[{a:"Pan integral",b:"65 g",c:"163 kcal",d:"P 6 g",e:"C 30 g",f:"G 2 g"},
+          {a:"Ricota light",b:"80 g",c:"92 kcal",d:"P 8 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Tomate",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"200 ml",c:"66 kcal",d:"P 7 g",e:"C 10 g",f:"G 0 g"}],
+       L:[{a:"Pan integral",b:"80 g",c:"200 kcal",d:"P 7 g",e:"C 36 g",f:"G 2 g"},
+          {a:"Ricota light",b:"100 g",c:"115 kcal",d:"P 10 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Tomate",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"350 ml",c:"116 kcal",d:"P 12 g",e:"C 17 g",f:"G 0 g"}]}},
+
+    {id:"d11",cat:"Desayunos y meriendas",n:"Avena cocida con banana y canela",
+     kcal:{S:242,M:346,L:445},
+     pasos:["Cocinás la avena en agua o leche hasta que esté cremosa; agregá canela a gusto.",
+            "Servís con la banana en rodajas encima. Podés agregar una pizca de sal si te gusta."],
+     ing:{
+       S:[{a:"Avena (cruda)",b:"40 g",c:"152 kcal",d:"P 5 g",e:"C 27 g",f:"G 3 g"},
+          {a:"Banana",b:"100 g (1 chica)",c:"89 kcal",d:"P 1 g",e:"C 23 g",f:"G 0 g"},
+          {a:"Leche descremada o agua",b:"150 ml",c:"(opcional)"}],
+       M:[{a:"Avena (cruda)",b:"55 g",c:"209 kcal",d:"P 7 g",e:"C 37 g",f:"G 4 g"},
+          {a:"Banana",b:"130 g (1 mediana)",c:"116 kcal",d:"P 1 g",e:"C 30 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"200 ml (opcional)"}],
+       L:[{a:"Avena (cruda)",b:"70 g",c:"266 kcal",d:"P 9 g",e:"C 47 g",f:"G 5 g"},
+          {a:"Banana",b:"170 g (1 grande)",c:"152 kcal",d:"P 2 g",e:"C 39 g",f:"G 1 g"},
+          {a:"Leche descremada",b:"200 ml (opcional)"}]}},
+
+    {id:"d12",cat:"Desayunos y meriendas",n:"Avena remojada (overnight oats) con frutillas",
+     kcal:{S:246,M:354,L:441},
+     pasos:["La noche anterior mezclás avena + leche/yogur + chía en un frasco, tapás y refrigerás.",
+            "A la mañana agregás las frutillas frescas o congeladas (descongeladas) encima."],
+     ing:{
+       S:[{a:"Avena (cruda)",b:"40 g",c:"152 kcal",d:"P 5 g",e:"C 27 g",f:"G 3 g"},
+          {a:"Yogur natural descremado",b:"100 g",c:"63 kcal",d:"P 5 g",e:"C 9 g",f:"G 1 g"},
+          {a:"Frutillas",b:"100 g",c:"32 kcal",d:"P 1 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Semillas de chía",b:"5 g",c:"24 kcal",d:"P 1 g",e:"C 2 g",f:"G 2 g"}],
+       M:[{a:"Avena (cruda)",b:"55 g",c:"209 kcal",d:"P 7 g",e:"C 37 g",f:"G 4 g"},
+          {a:"Yogur natural descremado",b:"150 g",c:"95 kcal",d:"P 8 g",e:"C 13 g",f:"G 1 g"},
+          {a:"Frutillas",b:"120 g",c:"38 kcal",d:"P 1 g",e:"C 9 g",f:"G 0 g"},
+          {a:"Semillas de chía",b:"5 g",c:"24 kcal",d:"P 1 g",e:"C 2 g",f:"G 2 g"}],
+       L:[{a:"Avena (cruda)",b:"65 g",c:"247 kcal",d:"P 8 g",e:"C 44 g",f:"G 4 g"},
+          {a:"Yogur natural descremado",b:"150 g",c:"95 kcal",d:"P 8 g",e:"C 13 g",f:"G 1 g"},
+          {a:"Frutillas",b:"150 g",c:"48 kcal",d:"P 1 g",e:"C 11 g",f:"G 1 g"},
+          {a:"Semillas de chía",b:"10 g",c:"49 kcal",d:"P 2 g",e:"C 4 g",f:"G 3 g"}]}},
+
+    {id:"d13",cat:"Desayunos y meriendas",n:"Yogur con granola casera y banana",
+     kcal:{S:248,M:352,L:460},
+     pasos:["Mezclás avena con miel y canela, tostala en sartén o horno hasta dorar (granola rápida).",
+            "Poné el yogur en un bowl, agregá la granola y la banana en rodajas."],
+     ing:{
+       S:[{a:"Yogur natural descremado",b:"150 g",c:"95 kcal",d:"P 8 g",e:"C 13 g",f:"G 1 g"},
+          {a:"Avena (cruda, para granola)",b:"25 g",c:"95 kcal",d:"P 3 g",e:"C 17 g",f:"G 2 g"},
+          {a:"Banana",b:"70 g",c:"63 kcal",d:"P 1 g",e:"C 16 g",f:"G 0 g"}],
+       M:[{a:"Yogur natural descremado",b:"200 g",c:"126 kcal",d:"P 11 g",e:"C 17 g",f:"G 1 g"},
+          {a:"Avena (cruda, para granola)",b:"40 g",c:"152 kcal",d:"P 5 g",e:"C 27 g",f:"G 3 g"},
+          {a:"Banana",b:"80 g",c:"71 kcal",d:"P 1 g",e:"C 18 g",f:"G 0 g"}],
+       L:[{a:"Yogur natural descremado",b:"250 g",c:"158 kcal",d:"P 14 g",e:"C 22 g",f:"G 2 g"},
+          {a:"Avena (cruda, para granola)",b:"55 g",c:"209 kcal",d:"P 7 g",e:"C 37 g",f:"G 4 g"},
+          {a:"Banana",b:"100 g",c:"89 kcal",d:"P 1 g",e:"C 23 g",f:"G 0 g"}]}},
+
+    {id:"d14",cat:"Desayunos y meriendas",n:"Tostadas con ricota y mermelada light + kiwi",
+     kcal:{S:247,M:350,L:449},
+     pasos:["Tostás el pan integral y untás con ricota light generosamente.",
+            "Agregás una cucharada de mermelada light por encima y acompañás con kiwi fresco."],
+     ing:{
+       S:[{a:"Pan integral",b:"50 g",c:"125 kcal",d:"P 4 g",e:"C 23 g",f:"G 1 g"},
+          {a:"Ricota light",b:"60 g",c:"69 kcal",d:"P 6 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Mermelada light",b:"20 g (1 cuchara)",c:"24 kcal",d:"P 0 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Kiwi",b:"100 g (1 und)",c:"61 kcal",d:"P 1 g",e:"C 15 g",f:"G 1 g"}],
+       M:[{a:"Pan integral",b:"70 g",c:"175 kcal",d:"P 6 g",e:"C 32 g",f:"G 2 g"},
+          {a:"Ricota light",b:"80 g",c:"92 kcal",d:"P 8 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Mermelada light",b:"20 g",c:"24 kcal",d:"P 0 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Kiwi",b:"120 g (1 und grande)",c:"73 kcal",d:"P 1 g",e:"C 18 g",f:"G 1 g"}],
+       L:[{a:"Pan integral",b:"90 g",c:"225 kcal",d:"P 8 g",e:"C 41 g",f:"G 2 g"},
+          {a:"Ricota light",b:"100 g",c:"115 kcal",d:"P 10 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Mermelada light",b:"30 g",c:"36 kcal",d:"P 0 g",e:"C 9 g",f:"G 0 g"},
+          {a:"Kiwi",b:"120 g",c:"73 kcal",d:"P 1 g",e:"C 18 g",f:"G 1 g"}]}},
+
+    {id:"d15",cat:"Desayunos y meriendas",n:"Pancakes de avena y banana",
+     kcal:{S:250,M:357,L:447},
+     pasos:["Pisá la banana con un tenedor, mezclala con avena y huevo hasta formar una pasta.",
+            "Cocinás en sartén antiadherente con rocío vegetal, vuelta y vuelta. Podés agregar canela o esencia de vainilla."],
+     ing:{
+       S:[{a:"Avena (cruda)",b:"40 g",c:"152 kcal",d:"P 5 g",e:"C 27 g",f:"G 3 g"},
+          {a:"Banana madura",b:"80 g",c:"71 kcal",d:"P 1 g",e:"C 18 g",f:"G 0 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"}],
+       M:[{a:"Avena (cruda)",b:"55 g",c:"209 kcal",d:"P 7 g",e:"C 37 g",f:"G 4 g"},
+          {a:"Banana madura",b:"100 g",c:"89 kcal",d:"P 1 g",e:"C 23 g",f:"G 0 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"}],
+       L:[{a:"Avena (cruda)",b:"65 g",c:"247 kcal",d:"P 8 g",e:"C 44 g",f:"G 4 g"},
+          {a:"Banana madura",b:"120 g",c:"107 kcal",d:"P 1 g",e:"C 27 g",f:"G 1 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"}]}},
+
+    {id:"d16",cat:"Desayunos y meriendas",n:"Batido proteico de banana y avena",
+     kcal:{S:248,M:338,L:445},
+     pasos:["Colocás en la licuadora: proteína en polvo, avena, banana, leche/agua y hielo.",
+            "Licuás hasta que quede cremoso. Podés agregar esencia de vainilla o canela."],
+     ing:{
+       S:[{a:"Proteína en polvo (1 medida)",b:"30 g",c:"120 kcal",d:"P 24 g",e:"C 3 g",f:"G 1 g"},
+          {a:"Avena (cruda)",b:"25 g",c:"95 kcal",d:"P 3 g",e:"C 17 g",f:"G 2 g"},
+          {a:"Banana",b:"50 g",c:"45 kcal",d:"P 0 g",e:"C 11 g",f:"G 0 g"},
+          {a:"Leche descremada o agua",b:"200 ml"}],
+       M:[{a:"Proteína en polvo (1 medida)",b:"30 g",c:"120 kcal",d:"P 24 g",e:"C 3 g",f:"G 1 g"},
+          {a:"Avena (cruda)",b:"30 g",c:"114 kcal",d:"P 4 g",e:"C 20 g",f:"G 2 g"},
+          {a:"Banana",b:"80 g",c:"71 kcal",d:"P 1 g",e:"C 18 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"200 ml",c:"66 kcal"}],
+       L:[{a:"Proteína en polvo (1.5 medidas)",b:"45 g",c:"180 kcal",d:"P 36 g",e:"C 4 g",f:"G 2 g"},
+          {a:"Avena (cruda)",b:"40 g",c:"152 kcal",d:"P 5 g",e:"C 27 g",f:"G 3 g"},
+          {a:"Banana",b:"100 g",c:"89 kcal",d:"P 1 g",e:"C 23 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"200 ml",c:"66 kcal"}]}},
+
+    {id:"d17",cat:"Desayunos y meriendas",n:"Bowl de yogur griego proteico con frutos rojos",
+     kcal:{S:249,M:349,L:436},
+     pasos:["Mezclás el yogur griego con proteína en polvo (opcional) hasta que quede cremoso.",
+            "Agregás los frutos rojos (frescos o descongelados) y podés sumar granola o semillas."],
+     ing:{
+       S:[{a:"Yogur griego descremado",b:"150 g",c:"115 kcal",d:"P 15 g",e:"C 10 g",f:"G 1 g"},
+          {a:"Proteína en polvo",b:"15 g (½ medida)",c:"60 kcal",d:"P 12 g",e:"C 1 g",f:"G 1 g"},
+          {a:"Frutos rojos (arándanos/frutillas)",b:"100 g",c:"52 kcal",d:"P 1 g",e:"C 13 g",f:"G 1 g"}],
+       M:[{a:"Yogur griego descremado",b:"200 g",c:"153 kcal",d:"P 20 g",e:"C 13 g",f:"G 1 g"},
+          {a:"Proteína en polvo",b:"20 g",c:"80 kcal",d:"P 16 g",e:"C 2 g",f:"G 1 g"},
+          {a:"Frutos rojos",b:"120 g",c:"62 kcal",d:"P 1 g",e:"C 15 g",f:"G 1 g"},
+          {a:"Granola (avena tostada)",b:"10 g",c:"38 kcal"}],
+       L:[{a:"Yogur griego descremado",b:"250 g",c:"192 kcal",d:"P 25 g",e:"C 16 g",f:"G 1 g"},
+          {a:"Proteína en polvo",b:"25 g",c:"100 kcal",d:"P 20 g",e:"C 2 g",f:"G 1 g"},
+          {a:"Frutos rojos",b:"150 g",c:"78 kcal",d:"P 1 g",e:"C 19 g",f:"G 1 g"},
+          {a:"Granola (avena tostada)",b:"15 g",c:"57 kcal"}]}},
+
+    {id:"d18",cat:"Desayunos y meriendas",n:"Pancakes proteicos",
+     kcal:{S:257,M:345,L:458},
+     pasos:["Mezclás proteína en polvo + avena + huevo + un chorrito de leche hasta tener una pasta lisa.",
+            "Cocinás en sartén con rocío vegetal a fuego medio, vuelta y vuelta. Podés acompañar con fruta fresca."],
+     ing:{
+       S:[{a:"Proteína en polvo",b:"30 g (1 medida)",c:"120 kcal",d:"P 24 g",e:"C 3 g",f:"G 1 g"},
+          {a:"Avena (cruda)",b:"25 g",c:"95 kcal",d:"P 3 g",e:"C 17 g",f:"G 2 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Leche descremada",b:"50 ml",c:"17 kcal"}],
+       M:[{a:"Proteína en polvo",b:"30 g",c:"120 kcal",d:"P 24 g",e:"C 3 g",f:"G 1 g"},
+          {a:"Avena (cruda)",b:"40 g",c:"152 kcal",d:"P 5 g",e:"C 27 g",f:"G 3 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Leche descremada",b:"50 ml",c:"17 kcal"}],
+       L:[{a:"Proteína en polvo",b:"45 g (1.5 medidas)",c:"180 kcal",d:"P 36 g",e:"C 4 g",f:"G 2 g"},
+          {a:"Avena (cruda)",b:"55 g",c:"209 kcal",d:"P 7 g",e:"C 37 g",f:"G 4 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Leche descremada",b:"50 ml",c:"17 kcal"}]}},
+
+    {id:"d19",cat:"Desayunos y meriendas",n:"Mug cake proteico de cacao",
+     kcal:{S:244,M:356,L:449},
+     pasos:["Mezclás proteína en polvo + cacao + huevo + leche en una taza apta para microondas.",
+            "Cocinás en microondas 90 segundos a potencia máxima. Revisás el centro: debe quedar húmedo."],
+     ing:{
+       S:[{a:"Proteína en polvo (cacao/vainilla)",b:"30 g",c:"120 kcal",d:"P 24 g",e:"C 3 g",f:"G 1 g"},
+          {a:"Cacao amargo",b:"10 g",c:"22 kcal",d:"P 2 g",e:"C 4 g",f:"G 1 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Leche descremada",b:"50 ml",c:"17 kcal"}],
+       M:[{a:"Proteína en polvo",b:"45 g",c:"180 kcal",d:"P 36 g",e:"C 4 g",f:"G 2 g"},
+          {a:"Cacao amargo",b:"15 g",c:"33 kcal",d:"P 3 g",e:"C 5 g",f:"G 2 g"},
+          {a:"Huevo",b:"2 und (100 g)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Leche descremada",b:"50 ml",c:"17 kcal"}],
+       L:[{a:"Proteína en polvo",b:"55 g",c:"220 kcal",d:"P 44 g",e:"C 5 g",f:"G 2 g"},
+          {a:"Cacao amargo",b:"15 g",c:"33 kcal",d:"P 3 g",e:"C 5 g",f:"G 2 g"},
+          {a:"Huevo",b:"2 und (100 g)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Leche descremada",b:"80 ml",c:"26 kcal"}]}},
+
+    {id:"d20",cat:"Desayunos y meriendas",n:"Avena proteica con manzana y canela",
+     kcal:{S:255,M:345,L:435},
+     pasos:["Cocinás la avena en agua o leche hasta que esté cremosa; retirás del fuego y mezclás con la proteína en polvo.",
+            "Agregás la manzana rallada o en cubitos y canela a gusto."],
+     ing:{
+       S:[{a:"Avena (cruda)",b:"30 g",c:"114 kcal",d:"P 4 g",e:"C 20 g",f:"G 2 g"},
+          {a:"Proteína en polvo",b:"20 g",c:"80 kcal",d:"P 16 g",e:"C 2 g",f:"G 1 g"},
+          {a:"Manzana",b:"130 g (1 chica)",c:"68 kcal",d:"P 0 g",e:"C 18 g",f:"G 0 g"},
+          {a:"Leche descremada o agua",b:"150 ml",c:"(opcional)"}],
+       M:[{a:"Avena (cruda)",b:"40 g",c:"152 kcal",d:"P 5 g",e:"C 27 g",f:"G 3 g"},
+          {a:"Proteína en polvo",b:"20 g",c:"80 kcal",d:"P 16 g",e:"C 2 g",f:"G 1 g"},
+          {a:"Manzana",b:"130 g",c:"68 kcal",d:"P 0 g",e:"C 18 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"150 ml"}],
+       L:[{a:"Avena (cruda)",b:"55 g",c:"209 kcal",d:"P 7 g",e:"C 37 g",f:"G 4 g"},
+          {a:"Proteína en polvo",b:"20 g",c:"80 kcal",d:"P 16 g",e:"C 2 g",f:"G 1 g"},
+          {a:"Manzana",b:"150 g",c:"78 kcal",d:"P 0 g",e:"C 21 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"200 ml"}]}},
+
+    /* ============ ALMUERZOS Y CENAS — CON POLLO ============ */
+    {id:"ac1",cat:"Con pollo",n:"Pollo a la plancha con arroz y ensalada",
+     kcal:{S:450,M:600,L:809},
+     pasos:["Cocinás la pechuga o el muslo a la plancha con limón, ajo y pimentón hasta dorar de ambos lados.",
+            "Servís con el arroz blanco o integral cocido y la ensalada cruda a elección."],
+     ing:{
+       S:[{a:"Pechuga de pollo (cruda)",b:"130 g",c:"143 kcal",d:"P 30 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Arroz blanco (crudo)",b:"55 g",c:"198 kcal",d:"P 4 g",e:"C 44 g",f:"G 0 g"},
+          {a:"Ensalada mixta (lechuga, tomate, pepino)",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"5 ml (1 cdita)",c:"45 kcal",d:"P 0 g",e:"C 0 g",f:"G 5 g"}],
+       M:[{a:"Pechuga de pollo (cruda)",b:"180 g",c:"198 kcal",d:"P 42 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Arroz blanco (crudo)",b:"75 g",c:"270 kcal",d:"P 5 g",e:"C 60 g",f:"G 1 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"10 ml",c:"90 kcal",d:"P 0 g",e:"C 0 g",f:"G 10 g"}],
+       L:[{a:"Pechuga de pollo (cruda)",b:"240 g",c:"264 kcal",d:"P 56 g",e:"C 0 g",f:"G 3 g"},
+          {a:"Arroz blanco (crudo)",b:"110 g",c:"396 kcal",d:"P 7 g",e:"C 88 g",f:"G 1 g"},
+          {a:"Ensalada mixta",b:"200 g",c:"40 kcal",d:"P 2 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"12 ml",c:"108 kcal",d:"P 0 g",e:"C 0 g",f:"G 12 g"}]}},
+
+    {id:"ac2",cat:"Con pollo",n:"Salteado de pollo con verduras y fideos",
+     kcal:{S:447,M:599,L:803},
+     pasos:["Cocinás el pollo cortado en tiras a fuego alto, después agregás las verduras (morrón, zucchini, cebolla) y salteás.",
+            "Mezclás con los fideos ya cocidos y un poco de salsa de soja o caldo."],
+     ing:{
+       S:[{a:"Pechuga de pollo (cruda)",b:"110 g",c:"121 kcal",d:"P 25 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Fideos (cocidos)",b:"120 g crudo",c:"185 kcal",d:"P 7 g",e:"C 38 g",f:"G 1 g"},
+          {a:"Morrón/zucchini/cebolla",b:"150 g",c:"45 kcal",d:"P 2 g",e:"C 10 g",f:"G 0 g"},
+          {a:"Aceite o salsa de soja",b:"5 ml",c:"45 kcal"}],
+       M:[{a:"Pechuga de pollo (cruda)",b:"150 g",c:"165 kcal",d:"P 35 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Fideos (crudo)",b:"100 g",c:"357 kcal",d:"P 12 g",e:"C 71 g",f:"G 2 g"},
+          {a:"Morrón/zucchini/cebolla",b:"150 g",c:"45 kcal",d:"P 2 g",e:"C 10 g",f:"G 0 g"},
+          {a:"Aceite",b:"5 ml",c:"45 kcal"}],
+       L:[{a:"Pechuga de pollo (cruda)",b:"200 g",c:"220 kcal",d:"P 46 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Fideos (crudo)",b:"135 g",c:"482 kcal",d:"P 16 g",e:"C 96 g",f:"G 2 g"},
+          {a:"Morrón/zucchini/cebolla",b:"150 g",c:"45 kcal",d:"P 2 g",e:"C 10 g",f:"G 0 g"},
+          {a:"Aceite",b:"6 ml",c:"54 kcal"}]}},
+
+    {id:"ac3",cat:"Con pollo",n:"Pata-muslo al horno con papas y zanahorias",
+     kcal:{S:451,M:603,L:800},
+     pasos:["Condimentás el pata-muslo con ajo, orégano, pimentón y limón; lo ponés en asadera con papas y zanahorias cortadas.",
+            "Horneás a 190-200°C por 40-45 min hasta que el pollo esté dorado y las verduras tiernas."],
+     ing:{
+       S:[{a:"Pata-muslo pollo (crudo c/piel)",b:"180 g",c:"250 kcal",d:"P 20 g",e:"C 0 g",f:"G 18 g"},
+          {a:"Papa (cruda)",b:"100 g",c:"77 kcal",d:"P 2 g",e:"C 17 g",f:"G 0 g"},
+          {a:"Zanahoria",b:"80 g",c:"33 kcal",d:"P 1 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"10 ml",c:"90 kcal",d:"P 0 g",e:"C 0 g",f:"G 10 g"}],
+       M:[{a:"Pata-muslo pollo (crudo)",b:"250 g",c:"347 kcal",d:"P 28 g",e:"C 0 g",f:"G 25 g"},
+          {a:"Papa (cruda)",b:"130 g",c:"100 kcal",d:"P 2 g",e:"C 22 g",f:"G 0 g"},
+          {a:"Zanahoria",b:"100 g",c:"41 kcal",d:"P 1 g",e:"C 10 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"12 ml",c:"108 kcal",d:"P 0 g",e:"C 0 g",f:"G 12 g"}],
+       L:[{a:"Pata-muslo pollo (crudo)",b:"320 g",c:"444 kcal",d:"P 36 g",e:"C 0 g",f:"G 32 g"},
+          {a:"Papa (cruda)",b:"170 g",c:"131 kcal",d:"P 3 g",e:"C 29 g",f:"G 0 g"},
+          {a:"Zanahoria",b:"120 g",c:"49 kcal",d:"P 1 g",e:"C 11 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"15 ml",c:"135 kcal",d:"P 0 g",e:"C 0 g",f:"G 15 g"}]}},
+
+    {id:"ac4",cat:"Con pollo",n:"Milanesas de pollo al horno con puré mixto",
+     kcal:{S:443,M:613,L:807},
+     pasos:["Pasás la pechuga fina por huevo batido y pan rallado (o avena molida); horneás en bandeja con rocío vegetal a 200°C por 20-25 min.",
+            "Preparás el puré cocinando papa y batata en partes iguales, pisás con leche y condimentás."],
+     ing:{
+       S:[{a:"Pechuga de pollo (cruda)",b:"130 g",c:"143 kcal",d:"P 30 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Pan rallado o avena",b:"20 g",c:"72 kcal",d:"P 2 g",e:"C 15 g",f:"G 1 g"},
+          {a:"Papa + batata (crudo)",b:"120 g",c:"95 kcal",d:"P 2 g",e:"C 22 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"50 ml",c:"17 kcal"}],
+       M:[{a:"Pechuga de pollo (cruda)",b:"180 g",c:"198 kcal",d:"P 42 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Pan rallado o avena",b:"25 g",c:"90 kcal",d:"P 3 g",e:"C 19 g",f:"G 1 g"},
+          {a:"Papa + batata (crudo)",b:"170 g",c:"134 kcal",d:"P 3 g",e:"C 31 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"80 ml",c:"26 kcal"}],
+       L:[{a:"Pechuga de pollo (cruda)",b:"240 g",c:"264 kcal",d:"P 56 g",e:"C 0 g",f:"G 3 g"},
+          {a:"Pan rallado o avena",b:"30 g",c:"108 kcal",d:"P 4 g",e:"C 22 g",f:"G 1 g"},
+          {a:"Papa + batata (crudo)",b:"230 g",c:"181 kcal",d:"P 4 g",e:"C 42 g",f:"G 0 g"},
+          {a:"Leche descremada",b:"80 ml",c:"26 kcal"}]}},
+
+    {id:"ac5",cat:"Con pollo",n:"Wraps de pollo con palta",
+     kcal:{S:453,M:604,L:797},
+     pasos:["Cocinás el pollo a la plancha con condimentos y lo cortás en tiras.",
+            "Armás el wrap con tortilla, el pollo, palta, lechuga y tomate. Lo podés cerrar con un palillo."],
+     ing:{
+       S:[{a:"Pechuga de pollo (cruda)",b:"120 g",c:"132 kcal",d:"P 28 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Tortilla de arroz (2 unds)",b:"50 g",c:"126 kcal",d:"P 2 g",e:"C 26 g",f:"G 2 g"},
+          {a:"Palta",b:"60 g",c:"96 kcal",d:"P 1 g",e:"C 4 g",f:"G 9 g"},
+          {a:"Lechuga, tomate",b:"80 g",c:"16 kcal",d:"P 1 g",e:"C 3 g",f:"G 0 g"}],
+       M:[{a:"Pechuga de pollo (cruda)",b:"160 g",c:"176 kcal",d:"P 37 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Tortilla de arroz (3 unds)",b:"75 g",c:"189 kcal",d:"P 3 g",e:"C 39 g",f:"G 3 g"},
+          {a:"Palta",b:"80 g",c:"128 kcal",d:"P 2 g",e:"C 6 g",f:"G 11 g"},
+          {a:"Lechuga, tomate",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"}],
+       L:[{a:"Pechuga de pollo (cruda)",b:"200 g",c:"220 kcal",d:"P 46 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Tortilla de arroz (4 unds)",b:"100 g",c:"252 kcal",d:"P 4 g",e:"C 52 g",f:"G 4 g"},
+          {a:"Palta",b:"80 g",c:"128 kcal",d:"P 2 g",e:"C 6 g",f:"G 11 g"},
+          {a:"Lechuga, tomate",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"}]}},
+
+    {id:"ac6",cat:"Con pollo",n:"Pollo con batata y brócoli",
+     kcal:{S:451,M:601,L:804},
+     pasos:["Cocinás el pollo a la plancha o al horno. Paralelamente cocinás la batata en cubos al vapor o hervida.",
+            "Cocinás el brócoli al vapor o salteado con ajo. Servís todo junto con un chorrito de oliva."],
+     ing:{
+       S:[{a:"Pechuga de pollo (cruda)",b:"130 g",c:"143 kcal",d:"P 30 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Batata (cruda)",b:"120 g",c:"103 kcal",d:"P 2 g",e:"C 24 g",f:"G 0 g"},
+          {a:"Brócoli",b:"150 g",c:"51 kcal",d:"P 4 g",e:"C 10 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"15 ml",c:"135 kcal",d:"P 0 g",e:"C 0 g",f:"G 15 g"}],
+       M:[{a:"Pechuga de pollo (cruda)",b:"180 g",c:"198 kcal",d:"P 42 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Batata (cruda)",b:"160 g",c:"138 kcal",d:"P 3 g",e:"C 32 g",f:"G 0 g"},
+          {a:"Brócoli",b:"150 g",c:"51 kcal",d:"P 4 g",e:"C 10 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"18 ml",c:"162 kcal",d:"P 0 g",e:"C 0 g",f:"G 18 g"}],
+       L:[{a:"Pechuga de pollo (cruda)",b:"240 g",c:"264 kcal",d:"P 56 g",e:"C 0 g",f:"G 3 g"},
+          {a:"Batata (cruda)",b:"200 g",c:"172 kcal",d:"P 4 g",e:"C 40 g",f:"G 0 g"},
+          {a:"Brócoli",b:"150 g",c:"51 kcal",d:"P 4 g",e:"C 10 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"30 ml",c:"270 kcal",d:"P 0 g",e:"C 0 g",f:"G 30 g"}]}},
+
+    {id:"ac7",cat:"Con pollo",n:"Medallones de pollo caseros con puré y ensalada",
+     kcal:{S:450,M:590,L:799},
+     pasos:["Mezclás pollo molido con huevo, cebolla picada, ajo y condimentos. Formás medallones y cocinás a la plancha o en horno.",
+            "Servís con puré de papa/calabaza y ensalada verde fresca."],
+     ing:{
+       S:[{a:"Pollo molido (crudo)",b:"130 g",c:"165 kcal",d:"P 28 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Papa o calabaza (crudo)",b:"120 g",c:"92 kcal",d:"P 2 g",e:"C 21 g",f:"G 0 g"},
+          {a:"Ensalada verde",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"}],
+       M:[{a:"Pollo molido (crudo)",b:"170 g",c:"215 kcal",d:"P 36 g",e:"C 0 g",f:"G 7 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Papa o calabaza (crudo)",b:"160 g",c:"123 kcal",d:"P 3 g",e:"C 28 g",f:"G 0 g"},
+          {a:"Ensalada verde",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"}],
+       L:[{a:"Pollo molido (crudo)",b:"230 g",c:"291 kcal",d:"P 49 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Papa o calabaza (crudo)",b:"200 g",c:"154 kcal",d:"P 4 g",e:"C 35 g",f:"G 0 g"},
+          {a:"Ensalada verde",b:"120 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"}]}},
+
+    {id:"ac8",cat:"Con pollo",n:"Pizza casera de pollo con ensalada",
+     kcal:{S:445,M:608,L:800},
+     pasos:["Hacés la masa con harina integral, levadura, agua y sal; estirás fino y horneás 10 min. Agregás salsa de tomate, el pollo desmenuzado cocido y queso rallado.",
+            "Horneás otros 10-12 min hasta dorar. Acompañás con ensalada verde fresca."],
+     ing:{
+       S:[{a:"Harina integral",b:"60 g",c:"201 kcal",d:"P 7 g",e:"C 41 g",f:"G 1 g"},
+          {a:"Pechuga de pollo cocida (desmenuzada)",b:"80 g",c:"88 kcal",d:"P 19 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Queso rallado",b:"15 g",c:"54 kcal",d:"P 4 g",e:"C 0 g",f:"G 4 g"},
+          {a:"Salsa de tomate + ensalada",b:"80 g + 80 g",c:"32 kcal"}],
+       M:[{a:"Harina integral",b:"85 g",c:"285 kcal",d:"P 10 g",e:"C 58 g",f:"G 2 g"},
+          {a:"Pechuga de pollo cocida",b:"110 g",c:"121 kcal",d:"P 26 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Queso rallado",b:"20 g",c:"72 kcal",d:"P 5 g",e:"C 0 g",f:"G 6 g"},
+          {a:"Salsa de tomate + ensalada",b:"80 g + 80 g",c:"32 kcal"}],
+       L:[{a:"Harina integral",b:"110 g",c:"369 kcal",d:"P 13 g",e:"C 75 g",f:"G 2 g"},
+          {a:"Pechuga de pollo cocida",b:"140 g",c:"154 kcal",d:"P 33 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Queso rallado",b:"25 g",c:"90 kcal",d:"P 6 g",e:"C 0 g",f:"G 7 g"},
+          {a:"Salsa de tomate + ensalada",b:"80 g + 80 g",c:"32 kcal"}]}},
+
+    /* ============ CON CARNE VACUNA ============ */
+    {id:"cv1",cat:"Con carne vacuna",n:"Bife de cuadril con papas al horno y ensalada",
+     kcal:{S:454,M:600,L:797},
+     pasos:["Condimentás el bife con sal, pimienta y ajo; lo cocinás a la plancha bien caliente, 3-4 min por lado.",
+            "Paralelamente horneás las papas en cubos con rocío vegetal a 200°C. Servís con ensalada cruda."],
+     ing:{
+       S:[{a:"Bife de cuadril (crudo)",b:"130 g",c:"221 kcal",d:"P 26 g",e:"C 0 g",f:"G 13 g"},
+          {a:"Papa (cruda)",b:"120 g",c:"92 kcal",d:"P 2 g",e:"C 21 g",f:"G 0 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"12 ml",c:"108 kcal",d:"P 0 g",e:"C 0 g",f:"G 12 g"}],
+       M:[{a:"Bife de cuadril (crudo)",b:"170 g",c:"289 kcal",d:"P 34 g",e:"C 0 g",f:"G 17 g"},
+          {a:"Papa (cruda)",b:"170 g",c:"131 kcal",d:"P 3 g",e:"C 29 g",f:"G 0 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"16 ml",c:"144 kcal",d:"P 0 g",e:"C 0 g",f:"G 16 g"}],
+       L:[{a:"Bife de cuadril (crudo)",b:"220 g",c:"374 kcal",d:"P 44 g",e:"C 0 g",f:"G 22 g"},
+          {a:"Papa (cruda)",b:"220 g",c:"169 kcal",d:"P 4 g",e:"C 38 g",f:"G 0 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"25 ml",c:"225 kcal",d:"P 0 g",e:"C 0 g",f:"G 25 g"}]}},
+
+    {id:"cv2",cat:"Con carne vacuna",n:"Milanesas de carne al horno con ensalada mixta",
+     kcal:{S:451,M:604,L:787},
+     pasos:["Pasás la carne (nalga o cuadril) por huevo batido y pan rallado (o avena). Horneás a 200°C en bandeja con rocío vegetal, 20-25 min dando vuelta a la mitad.",
+            "Servís con la ensalada mixta aderezada con oliva y limón."],
+     ing:{
+       S:[{a:"Carne vacuna magra (cruda)",b:"130 g",c:"195 kcal",d:"P 26 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Pan rallado o avena",b:"25 g",c:"90 kcal",d:"P 3 g",e:"C 19 g",f:"G 1 g"},
+          {a:"Huevo",b:"1 und (para rebozar)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"}],
+       M:[{a:"Carne vacuna magra (cruda)",b:"175 g",c:"263 kcal",d:"P 35 g",e:"C 0 g",f:"G 13 g"},
+          {a:"Pan rallado o avena",b:"35 g",c:"126 kcal",d:"P 4 g",e:"C 26 g",f:"G 1 g"},
+          {a:"Huevo",b:"1 und",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"12 ml",c:"108 kcal"}],
+       L:[{a:"Carne vacuna magra (cruda)",b:"220 g",c:"330 kcal",d:"P 44 g",e:"C 0 g",f:"G 17 g"},
+          {a:"Pan rallado o avena",b:"40 g",c:"144 kcal",d:"P 5 g",e:"C 30 g",f:"G 1 g"},
+          {a:"Huevo",b:"1 und",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"14 ml",c:"126 kcal"}]}},
+
+    {id:"cv3",cat:"Con carne vacuna",n:"Hamburguesa casera con papas al horno y ensalada",
+     kcal:{S:454,M:599,L:796},
+     pasos:["Mezclás carne picada magra con huevo, cebolla picada y condimentos. Formás hamburguesas y cocinás a la plancha.",
+            "Horneás las papas en gajos con rocío vegetal. Armás el plato con la hamburguesa, las papas y la ensalada (con o sin pan)."],
+     ing:{
+       S:[{a:"Carne picada magra (cruda)",b:"130 g",c:"195 kcal",d:"P 26 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Papa (cruda)",b:"130 g",c:"100 kcal",d:"P 2 g",e:"C 22 g",f:"G 0 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"12 ml",c:"108 kcal"}],
+       M:[{a:"Carne picada magra (cruda)",b:"170 g",c:"255 kcal",d:"P 34 g",e:"C 0 g",f:"G 13 g"},
+          {a:"Papa (cruda)",b:"180 g",c:"138 kcal",d:"P 3 g",e:"C 31 g",f:"G 0 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"18 ml",c:"162 kcal"}],
+       L:[{a:"Carne picada magra (cruda)",b:"220 g",c:"330 kcal",d:"P 44 g",e:"C 0 g",f:"G 17 g"},
+          {a:"Papa (cruda)",b:"230 g",c:"177 kcal",d:"P 4 g",e:"C 39 g",f:"G 0 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"26 ml",c:"234 kcal"}]}},
+
+    {id:"cv4",cat:"Con carne vacuna",n:"Albóndigas en salsa con arroz",
+     kcal:{S:446,M:596,L:801},
+     pasos:["Mezclás carne picada con huevo, perejil, ajo y pan rallado; formás bolitas y las sellás en sartén.",
+            "Las terminás de cocinar en salsa de tomate natural a fuego bajo. Servís con arroz blanco."],
+     ing:{
+       S:[{a:"Carne picada magra (cruda)",b:"120 g",c:"180 kcal",d:"P 24 g",e:"C 0 g",f:"G 9 g"},
+          {a:"Arroz blanco (crudo)",b:"55 g",c:"198 kcal",d:"P 4 g",e:"C 44 g",f:"G 0 g"},
+          {a:"Salsa de tomate",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Pan rallado + huevo",b:"10 g + ½ und",c:"44 kcal"}],
+       M:[{a:"Carne picada magra (cruda)",b:"160 g",c:"240 kcal",d:"P 32 g",e:"C 0 g",f:"G 12 g"},
+          {a:"Arroz blanco (crudo)",b:"75 g",c:"270 kcal",d:"P 5 g",e:"C 60 g",f:"G 1 g"},
+          {a:"Salsa de tomate",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Pan rallado + huevo",b:"15 g + ½ und",c:"54 kcal"}],
+       L:[{a:"Carne picada magra (cruda)",b:"215 g",c:"323 kcal",d:"P 43 g",e:"C 0 g",f:"G 16 g"},
+          {a:"Arroz blanco (crudo)",b:"110 g",c:"396 kcal",d:"P 7 g",e:"C 88 g",f:"G 1 g"},
+          {a:"Salsa de tomate",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Pan rallado + huevo",b:"15 g + ½ und",c:"54 kcal"}]}},
+
+    {id:"cv5",cat:"Con carne vacuna",n:"Estofado de carne con papas y zanahorias",
+     kcal:{S:450,M:602,L:802},
+     pasos:["Sellás la carne cortada en cubos a fuego alto. Agregás cebolla, ajo, pimiento y tomate; cubrís con caldo y cocinás a fuego bajo 40-50 min.",
+            "Sumás las papas y zanahorias en cubos y cocinás hasta que estén tiernas."],
+     ing:{
+       S:[{a:"Carne vacuna magra en cubos (cruda)",b:"120 g",c:"180 kcal",d:"P 24 g",e:"C 0 g",f:"G 9 g"},
+          {a:"Papa + zanahoria (cruda)",b:"130 g",c:"87 kcal",d:"P 2 g",e:"C 20 g",f:"G 0 g"},
+          {a:"Tomate/cebolla/morrón",b:"100 g",c:"30 kcal",d:"P 1 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Caldo de verduras + aceite",b:"200 ml + 15 ml",c:"135 kcal"}],
+       M:[{a:"Carne vacuna magra en cubos (cruda)",b:"160 g",c:"240 kcal",d:"P 32 g",e:"C 0 g",f:"G 12 g"},
+          {a:"Papa + zanahoria (cruda)",b:"180 g",c:"120 kcal",d:"P 3 g",e:"C 27 g",f:"G 0 g"},
+          {a:"Tomate/cebolla/morrón",b:"100 g",c:"30 kcal",d:"P 1 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Caldo + aceite",b:"200 ml + 18 ml",c:"162 kcal"}],
+       L:[{a:"Carne vacuna magra en cubos (cruda)",b:"215 g",c:"323 kcal",d:"P 43 g",e:"C 0 g",f:"G 16 g"},
+          {a:"Papa + zanahoria (cruda)",b:"250 g",c:"167 kcal",d:"P 4 g",e:"C 38 g",f:"G 0 g"},
+          {a:"Tomate/cebolla/morrón",b:"100 g",c:"30 kcal",d:"P 1 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Caldo + aceite",b:"200 ml + 25 ml",c:"225 kcal"}]}},
+
+    {id:"cv6",cat:"Con carne vacuna",n:"Pastel de papa liviano",
+     kcal:{S:448,M:600,L:803},
+     pasos:["Cocinás la carne picada con cebolla, ajo, morrón y tomate hasta secar el líquido. La ponés en una fuente y cubrís con puré de papa.",
+            "Gratinás en horno a 180°C por 15-20 min hasta dorar."],
+     ing:{
+       S:[{a:"Carne picada magra (cruda)",b:"120 g",c:"180 kcal",d:"P 24 g",e:"C 0 g",f:"G 9 g"},
+          {a:"Papa (cruda para puré)",b:"180 g",c:"138 kcal",d:"P 3 g",e:"C 31 g",f:"G 0 g"},
+          {a:"Cebolla/morrón/tomate",b:"120 g",c:"36 kcal",d:"P 1 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"10 ml",c:"90 kcal"}],
+       M:[{a:"Carne picada magra (cruda)",b:"160 g",c:"240 kcal",d:"P 32 g",e:"C 0 g",f:"G 12 g"},
+          {a:"Papa (cruda para puré)",b:"240 g",c:"184 kcal",d:"P 4 g",e:"C 42 g",f:"G 0 g"},
+          {a:"Cebolla/morrón/tomate",b:"120 g",c:"36 kcal",d:"P 1 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"15 ml",c:"135 kcal"}],
+       L:[{a:"Carne picada magra (cruda)",b:"215 g",c:"323 kcal",d:"P 43 g",e:"C 0 g",f:"G 16 g"},
+          {a:"Papa (cruda para puré)",b:"320 g",c:"246 kcal",d:"P 5 g",e:"C 55 g",f:"G 0 g"},
+          {a:"Cebolla/morrón/tomate",b:"120 g",c:"36 kcal",d:"P 1 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"22 ml",c:"198 kcal"}]}},
+
+    {id:"cv7",cat:"Con carne vacuna",n:"Tacos de carne con vegetales",
+     kcal:{S:449,M:601,L:800},
+     pasos:["Cocinás la carne picada o en tiras con cebolla, ajo, comino y pimentón. Reservás tibio.",
+            "Calentás las tortillas y armás los tacos con la carne, palta, tomate y unas gotas de limón."],
+     ing:{
+       S:[{a:"Carne picada magra o en tiras (cruda)",b:"120 g",c:"180 kcal",d:"P 24 g",e:"C 0 g",f:"G 9 g"},
+          {a:"Tortilla de arroz (2 unds)",b:"50 g",c:"126 kcal",d:"P 2 g",e:"C 26 g",f:"G 2 g"},
+          {a:"Palta",b:"50 g",c:"80 kcal",d:"P 1 g",e:"C 3 g",f:"G 7 g"},
+          {a:"Tomate + lechuga",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"}],
+       M:[{a:"Carne picada magra o en tiras (cruda)",b:"160 g",c:"240 kcal",d:"P 32 g",e:"C 0 g",f:"G 12 g"},
+          {a:"Tortilla de arroz (3 unds)",b:"75 g",c:"189 kcal",d:"P 3 g",e:"C 39 g",f:"G 3 g"},
+          {a:"Palta",b:"70 g",c:"112 kcal",d:"P 1 g",e:"C 5 g",f:"G 10 g"},
+          {a:"Tomate + lechuga",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"}],
+       L:[{a:"Carne picada magra o en tiras (cruda)",b:"215 g",c:"323 kcal",d:"P 43 g",e:"C 0 g",f:"G 16 g"},
+          {a:"Tortilla de arroz (4 unds)",b:"100 g",c:"252 kcal",d:"P 4 g",e:"C 52 g",f:"G 4 g"},
+          {a:"Palta",b:"70 g",c:"112 kcal",d:"P 1 g",e:"C 5 g",f:"G 10 g"},
+          {a:"Tomate + lechuga",b:"100 g",c:"20 kcal",d:"P 1 g",e:"C 4 g",f:"G 0 g"}]}},
+
+    /* ============ CON CERDO ============ */
+    {id:"ce1",cat:"Con cerdo",n:"Solomillo de cerdo con puré de calabaza y chauchas",
+     kcal:{S:450,M:603,L:800},
+     pasos:["Cocinás el solomillo al horno a 180°C, unos 25-30 min o hasta que el centro no esté rosado.",
+            "Preparás el puré cocinando calabaza hervida y pisándola con un tenedor. Cocinás las chauchas al vapor."],
+     ing:{
+       S:[{a:"Solomillo de cerdo (crudo)",b:"140 g",c:"191 kcal",d:"P 30 g",e:"C 0 g",f:"G 7 g"},
+          {a:"Calabaza (cruda)",b:"200 g",c:"44 kcal",d:"P 2 g",e:"C 10 g",f:"G 0 g"},
+          {a:"Chauchas",b:"120 g",c:"30 kcal",d:"P 2 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"18 ml",c:"162 kcal",d:"P 0 g",e:"C 0 g",f:"G 18 g"}],
+       M:[{a:"Solomillo de cerdo (crudo)",b:"190 g",c:"259 kcal",d:"P 41 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Calabaza (cruda)",b:"250 g",c:"55 kcal",d:"P 2 g",e:"C 13 g",f:"G 0 g"},
+          {a:"Chauchas",b:"120 g",c:"30 kcal",d:"P 2 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"28 ml",c:"252 kcal",d:"P 0 g",e:"C 0 g",f:"G 28 g"}],
+       L:[{a:"Solomillo de cerdo (crudo)",b:"250 g",c:"341 kcal",d:"P 54 g",e:"C 0 g",f:"G 13 g"},
+          {a:"Calabaza (cruda)",b:"300 g",c:"66 kcal",d:"P 3 g",e:"C 16 g",f:"G 0 g"},
+          {a:"Chauchas",b:"120 g",c:"30 kcal",d:"P 2 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"40 ml",c:"360 kcal",d:"P 0 g",e:"C 0 g",f:"G 40 g"}]}},
+
+    {id:"ce2",cat:"Con cerdo",n:"Carré de cerdo con batata y ensalada de repollo",
+     kcal:{S:448,M:605,L:802},
+     pasos:["Sellás el carré en sartén y lo terminás al horno a 180°C por 25-30 min con ajo, romero y limón.",
+            "Cocinás la batata en cubos al horno. Preparás la ensalada de repollo con zanahoria rallada, limón y oliva."],
+     ing:{
+       S:[{a:"Carré de cerdo sin hueso (crudo)",b:"130 g",c:"195 kcal",d:"P 26 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Batata (cruda)",b:"120 g",c:"103 kcal",d:"P 2 g",e:"C 24 g",f:"G 0 g"},
+          {a:"Repollo + zanahoria rallada",b:"120 g",c:"36 kcal",d:"P 2 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"12 ml",c:"108 kcal"}],
+       M:[{a:"Carré de cerdo sin hueso (crudo)",b:"175 g",c:"263 kcal",d:"P 35 g",e:"C 0 g",f:"G 14 g"},
+          {a:"Batata (cruda)",b:"170 g",c:"146 kcal",d:"P 3 g",e:"C 34 g",f:"G 0 g"},
+          {a:"Repollo + zanahoria rallada",b:"120 g",c:"36 kcal",d:"P 2 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"17 ml",c:"153 kcal"}],
+       L:[{a:"Carré de cerdo sin hueso (crudo)",b:"230 g",c:"345 kcal",d:"P 46 g",e:"C 0 g",f:"G 18 g"},
+          {a:"Batata (cruda)",b:"220 g",c:"189 kcal",d:"P 4 g",e:"C 44 g",f:"G 0 g"},
+          {a:"Repollo + zanahoria rallada",b:"120 g",c:"36 kcal",d:"P 2 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"25 ml",c:"225 kcal"}]}},
+
+    /* ============ CON PESCADO ============ */
+    {id:"pe1",cat:"Con pescado",n:"Merluza al horno con papas y ensalada",
+     kcal:{S:447,M:600,L:798},
+     pasos:["Condimentás el filet de merluza con limón, ajo, orégano y pimentón. Horneás a 190°C por 20 min.",
+            "Horneás las papas en gajos con rocío vegetal. Servís con la ensalada cruda."],
+     ing:{
+       S:[{a:"Merluza (filet crudo)",b:"150 g",c:"120 kcal",d:"P 26 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Papa (cruda)",b:"150 g",c:"115 kcal",d:"P 3 g",e:"C 26 g",f:"G 0 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"18 ml",c:"162 kcal"}],
+       M:[{a:"Merluza (filet crudo)",b:"200 g",c:"160 kcal",d:"P 35 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Papa (cruda)",b:"210 g",c:"161 kcal",d:"P 4 g",e:"C 36 g",f:"G 0 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"27 ml",c:"243 kcal"}],
+       L:[{a:"Merluza (filet crudo)",b:"250 g",c:"200 kcal",d:"P 44 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Papa (cruda)",b:"280 g",c:"215 kcal",d:"P 5 g",e:"C 48 g",f:"G 0 g"},
+          {a:"Ensalada mixta",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"40 ml",c:"360 kcal"}]}},
+
+    {id:"pe2",cat:"Con pescado",n:"Arroz con atún y verduras",
+     kcal:{S:452,M:595,L:801},
+     pasos:["Cocinás el arroz. Mientras tanto salteás morrón, cebolla y choclo con un poco de aceite.",
+            "Mezclás todo con el atún al natural escurrido y condimentás con limón, perejil y sal."],
+     ing:{
+       S:[{a:"Arroz blanco (crudo)",b:"60 g",c:"216 kcal",d:"P 4 g",e:"C 48 g",f:"G 0 g"},
+          {a:"Atún al natural (escurrido)",b:"80 g",c:"84 kcal",d:"P 19 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Morrón/cebolla/choclo",b:"100 g",c:"52 kcal",d:"P 2 g",e:"C 11 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"11 ml",c:"99 kcal"}],
+       M:[{a:"Arroz blanco (crudo)",b:"80 g",c:"288 kcal",d:"P 6 g",e:"C 64 g",f:"G 1 g"},
+          {a:"Atún al natural (escurrido)",b:"110 g",c:"115 kcal",d:"P 25 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Morrón/cebolla/choclo",b:"100 g",c:"52 kcal",d:"P 2 g",e:"C 11 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"16 ml",c:"144 kcal"}],
+       L:[{a:"Arroz blanco (crudo)",b:"110 g",c:"396 kcal",d:"P 7 g",e:"C 88 g",f:"G 1 g"},
+          {a:"Atún al natural (escurrido)",b:"140 g",c:"147 kcal",d:"P 32 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Morrón/cebolla/choclo",b:"100 g",c:"52 kcal",d:"P 2 g",e:"C 11 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"20 ml",c:"180 kcal"}]}},
+
+    {id:"pe3",cat:"Con pescado",n:"Fideos con caballa y salsa de tomate",
+     kcal:{S:446,M:598,L:798},
+     pasos:["Cocinás los fideos al dente. Mientras tanto hacés una salsa de tomate rápida con tomate, ajo y oliva.",
+            "Mezclás la caballa en aceite (escurrida) con la salsa y los fideos. Podés gratinar con un poco de queso."],
+     ing:{
+       S:[{a:"Fideos (crudo)",b:"65 g",c:"232 kcal",d:"P 8 g",e:"C 46 g",f:"G 1 g"},
+          {a:"Caballa en aceite (escurrida)",b:"70 g",c:"133 kcal",d:"P 14 g",e:"C 0 g",f:"G 8 g"},
+          {a:"Salsa de tomate",b:"100 g",c:"30 kcal",d:"P 1 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"6 ml",c:"54 kcal"}],
+       M:[{a:"Fideos (crudo)",b:"90 g",c:"321 kcal",d:"P 11 g",e:"C 64 g",f:"G 1 g"},
+          {a:"Caballa en aceite (escurrida)",b:"100 g",c:"190 kcal",d:"P 20 g",e:"C 0 g",f:"G 12 g"},
+          {a:"Salsa de tomate",b:"100 g",c:"30 kcal",d:"P 1 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"6 ml",c:"54 kcal"}],
+       L:[{a:"Fideos (crudo)",b:"120 g",c:"428 kcal",d:"P 14 g",e:"C 85 g",f:"G 2 g"},
+          {a:"Caballa en aceite (escurrida)",b:"120 g",c:"228 kcal",d:"P 24 g",e:"C 0 g",f:"G 14 g"},
+          {a:"Salsa de tomate",b:"100 g",c:"30 kcal",d:"P 1 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"12 ml",c:"108 kcal"}]}},
+
+    {id:"pe4",cat:"Con pescado",n:"Trucha al horno con vegetales",
+     kcal:{S:450,M:603,L:803},
+     pasos:["Colocás el filet de trucha en papel de aluminio con vegetales (zucchini, morrón, cebolla), oliva, limón y hierbas. Cerrás el paquete.",
+            "Horneás a 180°C por 20-25 min. Acompañás con arroz o papa si lo deseas."],
+     ing:{
+       S:[{a:"Trucha (filet crudo)",b:"130 g",c:"192 kcal",d:"P 28 g",e:"C 0 g",f:"G 9 g"},
+          {a:"Arroz blanco (crudo)",b:"45 g",c:"162 kcal",d:"P 3 g",e:"C 36 g",f:"G 0 g"},
+          {a:"Zucchini/morrón/cebolla",b:"150 g",c:"45 kcal",d:"P 2 g",e:"C 10 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"5 ml",c:"45 kcal"}],
+       M:[{a:"Trucha (filet crudo)",b:"175 g",c:"259 kcal",d:"P 38 g",e:"C 0 g",f:"G 12 g"},
+          {a:"Arroz blanco (crudo)",b:"60 g",c:"216 kcal",d:"P 4 g",e:"C 48 g",f:"G 0 g"},
+          {a:"Zucchini/morrón/cebolla",b:"150 g",c:"45 kcal",d:"P 2 g",e:"C 10 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"9 ml",c:"81 kcal"}],
+       L:[{a:"Trucha (filet crudo)",b:"230 g",c:"340 kcal",d:"P 50 g",e:"C 0 g",f:"G 15 g"},
+          {a:"Arroz blanco (crudo)",b:"80 g",c:"288 kcal",d:"P 6 g",e:"C 64 g",f:"G 1 g"},
+          {a:"Zucchini/morrón/cebolla",b:"150 g",c:"45 kcal",d:"P 2 g",e:"C 10 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"14 ml",c:"126 kcal"}]}},
+
+    {id:"pe5",cat:"Con pescado",n:"Salmón con arroz integral y brócoli",
+     kcal:{S:440,M:603,L:804},
+     pasos:["Cocinás el salmón a la plancha con oliva, limón y sal, 3-4 min por lado.",
+            "Servís con arroz integral cocido (tarda más, calculá el tiempo) y brócoli al vapor o salteado con ajo."],
+     ing:{
+       S:[{a:"Salmón (filet crudo)",b:"100 g",c:"208 kcal",d:"P 20 g",e:"C 0 g",f:"G 14 g"},
+          {a:"Arroz integral (crudo)",b:"50 g",c:"178 kcal",d:"P 4 g",e:"C 38 g",f:"G 1 g"},
+          {a:"Brócoli",b:"200 g",c:"68 kcal",d:"P 6 g",e:"C 13 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"(-kcal ya en salmón)"}],
+       M:[{a:"Salmón (filet crudo)",b:"140 g",c:"291 kcal",d:"P 28 g",e:"C 0 g",f:"G 20 g"},
+          {a:"Arroz integral (crudo)",b:"70 g",c:"249 kcal",d:"P 5 g",e:"C 53 g",f:"G 2 g"},
+          {a:"Brócoli",b:"200 g",c:"68 kcal",d:"P 6 g",e:"C 13 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"(-kcal ya en salmón)"}],
+       L:[{a:"Salmón (filet crudo)",b:"185 g",c:"385 kcal",d:"P 37 g",e:"C 0 g",f:"G 26 g"},
+          {a:"Arroz integral (crudo)",b:"100 g",c:"356 kcal",d:"P 7 g",e:"C 76 g",f:"G 3 g"},
+          {a:"Brócoli",b:"200 g",c:"68 kcal",d:"P 6 g",e:"C 13 g",f:"G 1 g"}]}},
+
+    /* ============ VEGETARIANOS ============ */
+    {id:"ve1",cat:"Vegetarianos",n:"Tortilla de papa y verduras al horno",
+     kcal:{S:448,M:600,L:799},
+     pasos:["Mezclás huevos batidos con papa precocinada en rodajas finas, cebolla y morrón; condimentás.",
+            "Volcás en una budinera o fuente, horneás a 180°C por 25-30 min hasta que esté firme y dorada."],
+     ing:{
+       S:[{a:"Huevo",b:"3 und (150 g)",c:"210 kcal",d:"P 18 g",e:"C 0 g",f:"G 15 g"},
+          {a:"Papa (cruda)",b:"150 g",c:"115 kcal",d:"P 3 g",e:"C 26 g",f:"G 0 g"},
+          {a:"Cebolla + morrón",b:"100 g",c:"32 kcal",d:"P 1 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"10 ml",c:"90 kcal"}],
+       M:[{a:"Huevo",b:"4 und (200 g)",c:"280 kcal",d:"P 24 g",e:"C 0 g",f:"G 20 g"},
+          {a:"Papa (cruda)",b:"200 g",c:"154 kcal",d:"P 4 g",e:"C 35 g",f:"G 0 g"},
+          {a:"Cebolla + morrón",b:"100 g",c:"32 kcal",d:"P 1 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"15 ml",c:"135 kcal"}],
+       L:[{a:"Huevo",b:"5 und (250 g)",c:"350 kcal",d:"P 30 g",e:"C 0 g",f:"G 25 g"},
+          {a:"Papa (cruda)",b:"260 g",c:"200 kcal",d:"P 5 g",e:"C 45 g",f:"G 0 g"},
+          {a:"Cebolla + morrón",b:"100 g",c:"32 kcal",d:"P 1 g",e:"C 7 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"19 ml",c:"171 kcal"}]}},
+
+    {id:"ve2",cat:"Vegetarianos",n:"Fideos con ricota, espinaca y tomate",
+     kcal:{S:457,M:600,L:793},
+     pasos:["Cocinás los fideos al dente. Mientras tanto salteás la espinaca con ajo.",
+            "Mezclás la pasta caliente con ricota, la espinaca, tomates cherry y queso rallado. El calor de la pasta derrite la ricota."],
+     ing:{
+       S:[{a:"Fideos (crudo)",b:"70 g",c:"250 kcal",d:"P 9 g",e:"C 50 g",f:"G 1 g"},
+          {a:"Ricota light",b:"80 g",c:"92 kcal",d:"P 8 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Espinaca",b:"80 g",c:"16 kcal",d:"P 2 g",e:"C 2 g",f:"G 0 g"},
+          {a:"Tomates cherry + queso rallado",b:"80 g + 10 g",c:"52 kcal"}],
+       M:[{a:"Fideos (crudo)",b:"95 g",c:"339 kcal",d:"P 12 g",e:"C 68 g",f:"G 2 g"},
+          {a:"Ricota light",b:"100 g",c:"115 kcal",d:"P 10 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Espinaca",b:"80 g",c:"16 kcal",d:"P 2 g",e:"C 2 g",f:"G 0 g"},
+          {a:"Tomates cherry + queso rallado",b:"80 g + 15 g",c:"62 kcal"}],
+       L:[{a:"Fideos (crudo)",b:"120 g",c:"428 kcal",d:"P 14 g",e:"C 85 g",f:"G 2 g"},
+          {a:"Ricota light",b:"100 g",c:"115 kcal",d:"P 10 g",e:"C 2 g",f:"G 2 g"},
+          {a:"Espinaca",b:"80 g",c:"16 kcal",d:"P 2 g",e:"C 2 g",f:"G 0 g"},
+          {a:"Tomates cherry + queso rallado",b:"80 g + 20 g",c:"72 kcal"}]}},
+
+    {id:"ve3",cat:"Vegetarianos",n:"Hamburguesas de lentejas con papas y ensalada",
+     kcal:{S:450,M:604,L:801},
+     pasos:["Cocinás las lentejas y las pisás con tenedor. Mezclás con cebolla, ajo, pan rallado, huevo y condimentos. Formás hamburguesas y cocinás a la plancha o en horno.",
+            "Servís con papas al horno en gajos y ensalada verde."],
+     ing:{
+       S:[{a:"Lentejas (cocidas)",b:"120 g",c:"138 kcal",d:"P 10 g",e:"C 24 g",f:"G 1 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Papa (cruda)",b:"130 g",c:"100 kcal",d:"P 2 g",e:"C 22 g",f:"G 0 g"},
+          {a:"Ensalada verde + aceite",b:"100 g + 15 ml",c:"155 kcal"}],
+       M:[{a:"Lentejas (cocidas)",b:"160 g",c:"184 kcal",d:"P 14 g",e:"C 32 g",f:"G 1 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Papa (cruda)",b:"180 g",c:"138 kcal",d:"P 3 g",e:"C 31 g",f:"G 0 g"},
+          {a:"Ensalada verde + aceite",b:"100 g + 24 ml",c:"228 kcal"}],
+       L:[{a:"Lentejas (cocidas)",b:"200 g",c:"230 kcal",d:"P 18 g",e:"C 40 g",f:"G 1 g"},
+          {a:"Huevo",b:"1 und (50 g)",c:"70 kcal",d:"P 6 g",e:"C 0 g",f:"G 5 g"},
+          {a:"Papa (cruda)",b:"230 g",c:"177 kcal",d:"P 4 g",e:"C 39 g",f:"G 0 g"},
+          {a:"Ensalada verde + aceite",b:"100 g + 36 ml",c:"324 kcal"}]}},
+
+    {id:"ve4",cat:"Vegetarianos",n:"Zapallitos rellenos gratinados",
+     kcal:{S:451,M:609,L:801},
+     pasos:["Vaciás los zapallitos y los rellenás con una mezcla de ricota, huevo, espinaca y condimentos.",
+            "Gratinás en horno a 180°C por 25 min con un poco de queso rallado encima."],
+     ing:{
+       S:[{a:"Zapallito (crudo)",b:"2 unds (300 g)",c:"45 kcal",d:"P 2 g",e:"C 10 g",f:"G 0 g"},
+          {a:"Ricota light",b:"120 g",c:"138 kcal",d:"P 12 g",e:"C 3 g",f:"G 2 g"},
+          {a:"Huevo",b:"2 und (100 g)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Espinaca + queso rallado",b:"50 g + 20 g",c:"82 kcal"},
+          {a:"Aceite de oliva",b:"5 ml",c:"45 kcal"}],
+       M:[{a:"Zapallito (crudo)",b:"2-3 unds (380 g)",c:"57 kcal",d:"P 3 g",e:"C 13 g",f:"G 0 g"},
+          {a:"Ricota light",b:"160 g",c:"184 kcal",d:"P 16 g",e:"C 4 g",f:"G 2 g"},
+          {a:"Huevo",b:"3 und (150 g)",c:"210 kcal",d:"P 18 g",e:"C 0 g",f:"G 15 g"},
+          {a:"Espinaca + queso rallado",b:"50 g + 25 g",c:"92 kcal"},
+          {a:"Aceite de oliva",b:"7 ml",c:"63 kcal"}],
+       L:[{a:"Zapallito (crudo)",b:"3-4 unds (500 g)",c:"75 kcal",d:"P 4 g",e:"C 17 g",f:"G 0 g"},
+          {a:"Ricota light",b:"200 g",c:"230 kcal",d:"P 20 g",e:"C 5 g",f:"G 2 g"},
+          {a:"Huevo",b:"3 und (150 g)",c:"210 kcal",d:"P 18 g",e:"C 0 g",f:"G 15 g"},
+          {a:"Espinaca + queso rallado",b:"50 g + 35 g",c:"110 kcal"},
+          {a:"Aceite de oliva",b:"18 ml",c:"162 kcal"}]}},
+
+    {id:"ve5",cat:"Vegetarianos",n:"Polenta con salsa, queso y huevo",
+     kcal:{S:445,M:593,L:791},
+     pasos:["Preparás la polenta cocida según el paquete (con agua o leche). La servís en plato hondo.",
+            "Hacés un huevo poché o frito en seco, y lo ponés encima de la polenta con salsa de tomate y queso rallado."],
+     ing:{
+       S:[{a:"Polenta (cruda)",b:"70 g",c:"252 kcal",d:"P 5 g",e:"C 55 g",f:"G 1 g"},
+          {a:"Huevo",b:"2 und (100 g)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Salsa de tomate",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Queso rallado",b:"10 g",c:"36 kcal",d:"P 3 g",e:"C 0 g",f:"G 2 g"}],
+       M:[{a:"Polenta (cruda)",b:"95 g",c:"342 kcal",d:"P 7 g",e:"C 75 g",f:"G 1 g"},
+          {a:"Huevo",b:"2 und (100 g)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Salsa de tomate",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Queso rallado",b:"20 g",c:"72 kcal",d:"P 5 g",e:"C 0 g",f:"G 4 g"}],
+       L:[{a:"Polenta (cruda)",b:"125 g",c:"450 kcal",d:"P 9 g",e:"C 98 g",f:"G 1 g"},
+          {a:"Huevo",b:"2 und (100 g)",c:"140 kcal",d:"P 12 g",e:"C 0 g",f:"G 10 g"},
+          {a:"Salsa de tomate",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Queso rallado",b:"30 g",c:"108 kcal",d:"P 8 g",e:"C 0 g",f:"G 7 g"}]}},
+
+    /* ============ VEGANOS ============ */
+    {id:"vg1",cat:"Veganos",n:"Hamburguesas de garbanzos con batata y ensalada",
+     kcal:{S:456,M:606,L:801},
+     pasos:["Pisás los garbanzos cocidos con ajo, comino, cilantro y pan rallado; formás hamburguesas y cocinás en sartén o horno.",
+            "Servís con batata en cubos al horno y una ensalada verde con oliva y limón."],
+     ing:{
+       S:[{a:"Garbanzos cocidos",b:"150 g",c:"243 kcal",d:"P 13 g",e:"C 41 g",f:"G 4 g"},
+          {a:"Batata (cruda)",b:"120 g",c:"103 kcal",d:"P 2 g",e:"C 24 g",f:"G 0 g"},
+          {a:"Ensalada verde + aceite",b:"100 g + 12 ml",c:"128 kcal"}],
+       M:[{a:"Garbanzos cocidos",b:"200 g",c:"324 kcal",d:"P 17 g",e:"C 55 g",f:"G 5 g"},
+          {a:"Batata (cruda)",b:"155 g",c:"133 kcal",d:"P 3 g",e:"C 31 g",f:"G 0 g"},
+          {a:"Ensalada verde + aceite",b:"100 g + 16 ml",c:"164 kcal"}],
+       L:[{a:"Garbanzos cocidos",b:"260 g",c:"421 kcal",d:"P 22 g",e:"C 71 g",f:"G 7 g"},
+          {a:"Batata (cruda)",b:"200 g",c:"172 kcal",d:"P 4 g",e:"C 40 g",f:"G 0 g"},
+          {a:"Ensalada verde + aceite",b:"100 g + 23 ml",c:"227 kcal"}]}},
+
+    {id:"vg2",cat:"Veganos",n:"Salteado de tofu con arroz y verduras",
+     kcal:{S:451,M:599,L:795},
+     pasos:["Escurrís y secás el tofu firme, lo cortás en cubos y lo dorarás en sartén con salsa de soja y ajo.",
+            "Mezclás con arroz ya cocido y las verduras salteadas (morrón, brócoli, zanahoria)."],
+     ing:{
+       S:[{a:"Tofu firme (crudo)",b:"130 g",c:"100 kcal",d:"P 11 g",e:"C 3 g",f:"G 5 g"},
+          {a:"Arroz blanco (crudo)",b:"55 g",c:"198 kcal",d:"P 4 g",e:"C 44 g",f:"G 0 g"},
+          {a:"Morrón/brócoli/zanahoria",b:"150 g",c:"45 kcal",d:"P 2 g",e:"C 10 g",f:"G 1 g"},
+          {a:"Aceite de oliva + soja",b:"12 ml",c:"118 kcal"}],
+       M:[{a:"Tofu firme (crudo)",b:"175 g",c:"135 kcal",d:"P 15 g",e:"C 4 g",f:"G 7 g"},
+          {a:"Arroz blanco (crudo)",b:"75 g",c:"270 kcal",d:"P 5 g",e:"C 60 g",f:"G 1 g"},
+          {a:"Morrón/brócoli/zanahoria",b:"150 g",c:"45 kcal",d:"P 2 g",e:"C 10 g",f:"G 1 g"},
+          {a:"Aceite de oliva + soja",b:"16 ml",c:"158 kcal"}],
+       L:[{a:"Tofu firme (crudo)",b:"230 g",c:"177 kcal",d:"P 20 g",e:"C 5 g",f:"G 9 g"},
+          {a:"Arroz blanco (crudo)",b:"110 g",c:"396 kcal",d:"P 7 g",e:"C 88 g",f:"G 1 g"},
+          {a:"Morrón/brócoli/zanahoria",b:"150 g",c:"45 kcal",d:"P 2 g",e:"C 10 g",f:"G 1 g"},
+          {a:"Aceite de oliva + soja",b:"19 ml",c:"186 kcal"}]}},
+
+    {id:"vg3",cat:"Veganos",n:"Guiso de lentejas vegano",
+     kcal:{S:448,M:604,L:806},
+     pasos:["Cocinás las lentejas con cebolla, ajo, zanahoria, morrón y tomate triturado; agregás caldo, comino y pimentón.",
+            "Cocinás a fuego bajo tapado por 25-30 min hasta que las lentejas estén tiernas y el caldo se absorba."],
+     ing:{
+       S:[{a:"Lentejas (crudas)",b:"80 g",c:"277 kcal",d:"P 20 g",e:"C 48 g",f:"G 1 g"},
+          {a:"Cebolla/zanahoria/morrón",b:"120 g",c:"48 kcal",d:"P 2 g",e:"C 11 g",f:"G 0 g"},
+          {a:"Tomate triturado",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"11 ml",c:"99 kcal"}],
+       M:[{a:"Lentejas (crudas)",b:"110 g",c:"381 kcal",d:"P 27 g",e:"C 66 g",f:"G 1 g"},
+          {a:"Cebolla/zanahoria/morrón",b:"120 g",c:"48 kcal",d:"P 2 g",e:"C 11 g",f:"G 0 g"},
+          {a:"Tomate triturado",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"17 ml",c:"153 kcal"}],
+       L:[{a:"Lentejas (crudas)",b:"145 g",c:"502 kcal",d:"P 36 g",e:"C 87 g",f:"G 2 g"},
+          {a:"Cebolla/zanahoria/morrón",b:"120 g",c:"48 kcal",d:"P 2 g",e:"C 11 g",f:"G 0 g"},
+          {a:"Tomate triturado",b:"80 g",c:"24 kcal",d:"P 1 g",e:"C 5 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"25 ml",c:"225 kcal"}]}},
+
+    {id:"vg4",cat:"Veganos",n:"Chili de porotos negros con arroz",
+     kcal:{S:439,M:606,L:796},
+     pasos:["Cocinás cebolla, ajo y morrón con especias (comino, chile, pimentón). Agregás los porotos cocidos y tomate triturado.",
+            "Cocinás todo junto 15 min. Servís sobre arroz blanco caliente."],
+     ing:{
+       S:[{a:"Porotos negros cocidos",b:"120 g",c:"152 kcal",d:"P 10 g",e:"C 27 g",f:"G 1 g"},
+          {a:"Arroz blanco (crudo)",b:"55 g",c:"198 kcal",d:"P 4 g",e:"C 44 g",f:"G 0 g"},
+          {a:"Cebolla/morrón/tomate",b:"120 g",c:"36 kcal",d:"P 1 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"6 ml",c:"54 kcal"}],
+       M:[{a:"Porotos negros cocidos",b:"170 g",c:"215 kcal",d:"P 14 g",e:"C 38 g",f:"G 1 g"},
+          {a:"Arroz blanco (crudo)",b:"80 g",c:"288 kcal",d:"P 5 g",e:"C 64 g",f:"G 1 g"},
+          {a:"Cebolla/morrón/tomate",b:"120 g",c:"36 kcal",d:"P 1 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"7 ml",c:"63 kcal"}],
+       L:[{a:"Porotos negros cocidos",b:"220 g",c:"278 kcal",d:"P 18 g",e:"C 50 g",f:"G 1 g"},
+          {a:"Arroz blanco (crudo)",b:"110 g",c:"396 kcal",d:"P 7 g",e:"C 88 g",f:"G 1 g"},
+          {a:"Cebolla/morrón/tomate",b:"120 g",c:"36 kcal",d:"P 1 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"9 ml",c:"81 kcal"}]}},
+
+    {id:"vg5",cat:"Veganos",n:"Boloñesa de soja texturizada con fideos",
+     kcal:{S:450,M:605,L:793},
+     pasos:["Hidratás la soja texturizada en agua caliente por 5 min, escurrís bien. La cocinás con cebolla, ajo, zanahoria y salsa de tomate por 15 min.",
+            "Mezclás con los fideos ya cocidos. Podés poner levadura nutricional en lugar de queso."],
+     ing:{
+       S:[{a:"Soja texturizada (seca)",b:"40 g",c:"136 kcal",d:"P 20 g",e:"C 10 g",f:"G 2 g"},
+          {a:"Fideos (crudo)",b:"65 g",c:"232 kcal",d:"P 8 g",e:"C 46 g",f:"G 1 g"},
+          {a:"Salsa de tomate + verduras",b:"120 g",c:"52 kcal",d:"P 2 g",e:"C 11 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"3 ml",c:"27 kcal"}],
+       M:[{a:"Soja texturizada (seca)",b:"55 g",c:"187 kcal",d:"P 28 g",e:"C 14 g",f:"G 2 g"},
+          {a:"Fideos (crudo)",b:"90 g",c:"321 kcal",d:"P 11 g",e:"C 64 g",f:"G 1 g"},
+          {a:"Salsa de tomate + verduras",b:"120 g",c:"52 kcal",d:"P 2 g",e:"C 11 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"5 ml",c:"45 kcal"}],
+       L:[{a:"Soja texturizada (seca)",b:"70 g",c:"238 kcal",d:"P 36 g",e:"C 18 g",f:"G 2 g"},
+          {a:"Fideos (crudo)",b:"120 g",c:"428 kcal",d:"P 14 g",e:"C 85 g",f:"G 2 g"},
+          {a:"Salsa de tomate + verduras",b:"120 g",c:"52 kcal",d:"P 2 g",e:"C 11 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"8 ml",c:"72 kcal"}]}},
+
+    /* ============ ENSALADAS COMPLETAS ============ */
+    {id:"en1",cat:"Ensaladas completas",n:"Ensalada César liviana con pollo",
+     kcal:{S:451,M:602,L:795},
+     pasos:["Cocinás el pollo a la plancha y lo cortás en tiras.",
+            "Armás la ensalada con lechuga, tomate cherry y pan tostado en cubos. Para el aderezo mezclás yogur, limón, mostaza y un poco de queso parmesano rallado."],
+     ing:{
+       S:[{a:"Pechuga de pollo (cruda)",b:"120 g",c:"132 kcal",d:"P 28 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Lechuga romana",b:"120 g",c:"18 kcal",d:"P 2 g",e:"C 3 g",f:"G 0 g"},
+          {a:"Pan integral tostado (croutones)",b:"30 g",c:"75 kcal",d:"P 2 g",e:"C 14 g",f:"G 1 g"},
+          {a:"Yogur + queso parmesano + oliva",b:"60 g + 10 g + 25 ml",c:"272 kcal"}],
+       M:[{a:"Pechuga de pollo (cruda)",b:"160 g",c:"176 kcal",d:"P 37 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Lechuga romana",b:"120 g",c:"18 kcal",d:"P 2 g",e:"C 3 g",f:"G 0 g"},
+          {a:"Pan integral tostado",b:"40 g",c:"100 kcal",d:"P 3 g",e:"C 18 g",f:"G 1 g"},
+          {a:"Yogur + queso parmesano + oliva",b:"80 g + 15 g + 30 ml",c:"372 kcal"}],
+       L:[{a:"Pechuga de pollo (cruda)",b:"200 g",c:"220 kcal",d:"P 46 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Lechuga romana",b:"120 g",c:"18 kcal",d:"P 2 g",e:"C 3 g",f:"G 0 g"},
+          {a:"Pan integral tostado",b:"40 g",c:"100 kcal",d:"P 3 g",e:"C 18 g",f:"G 1 g"},
+          {a:"Yogur + queso parmesano + oliva",b:"80 g + 20 g + 40 ml",c:"484 kcal"}]}},
+
+    {id:"en2",cat:"Ensaladas completas",n:"Ensalada completa de lentejas",
+     kcal:{S:451,M:606,L:793},
+     pasos:["Cocinás las lentejas y las dejás enfriar. Mezclás con tomate, pepino, cebolla morada picada y perejil.",
+            "Aderezás con oliva, limón y sal. Podés agregar queso feta o huevo duro."],
+     ing:{
+       S:[{a:"Lentejas cocidas",b:"140 g",c:"161 kcal",d:"P 11 g",e:"C 28 g",f:"G 1 g"},
+          {a:"Tomate + pepino + cebolla morada",b:"150 g",c:"37 kcal",d:"P 2 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"28 ml",c:"252 kcal",d:"P 0 g",e:"C 0 g",f:"G 28 g"},
+          {a:"Queso feta (opcional)",b:"20 g",c:"50 kcal"}],
+       M:[{a:"Lentejas cocidas",b:"190 g",c:"218 kcal",d:"P 15 g",e:"C 38 g",f:"G 1 g"},
+          {a:"Tomate + pepino + cebolla morada",b:"150 g",c:"37 kcal",d:"P 2 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"38 ml",c:"342 kcal",d:"P 0 g",e:"C 0 g",f:"G 38 g"},
+          {a:"Queso feta",b:"25 g",c:"63 kcal"}],
+       L:[{a:"Lentejas cocidas",b:"240 g",c:"276 kcal",d:"P 19 g",e:"C 48 g",f:"G 1 g"},
+          {a:"Tomate + pepino + cebolla morada",b:"150 g",c:"37 kcal",d:"P 2 g",e:"C 8 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"48 ml",c:"432 kcal",d:"P 0 g",e:"C 0 g",f:"G 48 g"},
+          {a:"Queso feta",b:"25 g",c:"63 kcal"}]}},
+
+    {id:"en3",cat:"Ensaladas completas",n:"Ensalada de arroz con atún",
+     kcal:{S:447,M:601,L:803},
+     pasos:["Cocinás el arroz y lo dejás enfriar. Mezclás con atún al natural escurrido, tomate, choclo, pepino y cebolla.",
+            "Aderezás con oliva, limón, sal y pimienta. Podés agregar alcaparras o aceitunas."],
+     ing:{
+       S:[{a:"Arroz blanco cocido (en frío)",b:"120 g",c:"156 kcal",d:"P 3 g",e:"C 34 g",f:"G 0 g"},
+          {a:"Atún al natural (escurrido)",b:"80 g",c:"84 kcal",d:"P 19 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Tomate + choclo + pepino",b:"100 g",c:"52 kcal",d:"P 2 g",e:"C 11 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"17 ml",c:"153 kcal"}],
+       M:[{a:"Arroz blanco cocido (en frío)",b:"170 g",c:"221 kcal",d:"P 4 g",e:"C 48 g",f:"G 1 g"},
+          {a:"Atún al natural (escurrido)",b:"110 g",c:"115 kcal",d:"P 25 g",e:"C 0 g",f:"G 1 g"},
+          {a:"Tomate + choclo + pepino",b:"100 g",c:"52 kcal",d:"P 2 g",e:"C 11 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"24 ml",c:"216 kcal"}],
+       L:[{a:"Arroz blanco cocido (en frío)",b:"215 g",c:"280 kcal",d:"P 5 g",e:"C 61 g",f:"G 1 g"},
+          {a:"Atún al natural (escurrido)",b:"140 g",c:"147 kcal",d:"P 32 g",e:"C 0 g",f:"G 2 g"},
+          {a:"Tomate + choclo + pepino",b:"100 g",c:"52 kcal",d:"P 2 g",e:"C 11 g",f:"G 1 g"},
+          {a:"Aceite de oliva",b:"36 ml",c:"324 kcal"}]}},
+
+    {id:"en4",cat:"Ensaladas completas",n:"Ensalada tibia de quinoa y garbanzos",
+     kcal:{S:445,M:606,L:803},
+     pasos:["Cocinás la quinoa y los garbanzos por separado. Mezclás tibios con espinaca, tomates cherry y pepino.",
+            "Aderezás con oliva, limón y comino. Podés gratinar con levadura nutricional."],
+     ing:{
+       S:[{a:"Quinoa (cruda)",b:"60 g",c:"219 kcal",d:"P 8 g",e:"C 39 g",f:"G 4 g"},
+          {a:"Garbanzos cocidos",b:"80 g",c:"130 kcal",d:"P 7 g",e:"C 22 g",f:"G 2 g"},
+          {a:"Espinaca + tomate + pepino",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"7 ml",c:"63 kcal"}],
+       M:[{a:"Quinoa (cruda)",b:"85 g",c:"310 kcal",d:"P 11 g",e:"C 55 g",f:"G 5 g"},
+          {a:"Garbanzos cocidos",b:"110 g",c:"178 kcal",d:"P 10 g",e:"C 30 g",f:"G 3 g"},
+          {a:"Espinaca + tomate + pepino",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"9 ml",c:"81 kcal"}],
+       L:[{a:"Quinoa (cruda)",b:"115 g",c:"420 kcal",d:"P 15 g",e:"C 75 g",f:"G 7 g"},
+          {a:"Garbanzos cocidos",b:"140 g",c:"227 kcal",d:"P 12 g",e:"C 38 g",f:"G 4 g"},
+          {a:"Espinaca + tomate + pepino",b:"150 g",c:"30 kcal",d:"P 2 g",e:"C 6 g",f:"G 0 g"},
+          {a:"Aceite de oliva",b:"14 ml",c:"126 kcal"}]}},
+
+    /* ============ TARTAS (porciones) ============ */
+    {id:"ta1",cat:"Tartas",n:"Tarta de pollo y verduras",
+     kcal:{S:419,M:558,L:698},
+     pasos:["Hacés la masa con harina integral, aceite y agua. La rellenás con pollo cocido desmenuzado, morrón, cebolla y zapallito salteado, huevos y ricota.",
+            "Horneás a 180°C por 35-40 min. Cada porción = 1/6 de la tarta (≈279 kcal). Servís 1½ porciones (S), 2 porciones (M) o 2½ porciones (L)."],
+     ing:{
+       S:[{a:"Porción de tarta de pollo y verduras",b:"1½ porciones",c:"≈419 kcal",d:"P ~20 g",e:"C ~40 g",f:"G ~16 g"}],
+       M:[{a:"Porción de tarta de pollo y verduras",b:"2 porciones",c:"≈558 kcal",d:"P ~27 g",e:"C ~54 g",f:"G ~21 g"}],
+       L:[{a:"Porción de tarta de pollo y verduras",b:"2½ porciones",c:"≈698 kcal",d:"P ~34 g",e:"C ~67 g",f:"G ~27 g"}]}},
+
+    {id:"ta2",cat:"Tartas",n:"Tarta de atún",
+     kcal:{S:392,M:522,L:653},
+     pasos:["Hacés la masa integral. La rellenás con atún al natural, tomate, cebolla, aceitunas, huevos y queso.",
+            "Horneás a 180°C por 35-40 min. Cada porción = 1/6 de la tarta (≈261 kcal). Servís 1½ porciones (S), 2 porciones (M) o 2½ porciones (L)."],
+     ing:{
+       S:[{a:"Porción de tarta de atún",b:"1½ porciones",c:"≈392 kcal",d:"P ~24 g",e:"C ~38 g",f:"G ~12 g"}],
+       M:[{a:"Porción de tarta de atún",b:"2 porciones",c:"≈522 kcal",d:"P ~32 g",e:"C ~51 g",f:"G ~16 g"}],
+       L:[{a:"Porción de tarta de atún",b:"2½ porciones",c:"≈653 kcal",d:"P ~40 g",e:"C ~64 g",f:"G ~20 g"}]}},
+
+    {id:"ta3",cat:"Tartas",n:"Tarta de acelga y ricota",
+     kcal:{S:383,M:510,L:638},
+     pasos:["Hacés la masa integral. La rellenás con acelga hervida y bien escurrida, ricota, queso rallado, huevos y nuez moscada.",
+            "Horneás a 180°C por 35-40 min. Cada porción = 1/6 de la tarta (≈255 kcal). Servís 1½ porciones (S), 2 porciones (M) o 2½ porciones (L)."],
+     ing:{
+       S:[{a:"Porción de tarta de acelga y ricota",b:"1½ porciones",c:"≈383 kcal",d:"P ~18 g",e:"C ~35 g",f:"G ~18 g"}],
+       M:[{a:"Porción de tarta de acelga y ricota",b:"2 porciones",c:"≈510 kcal",d:"P ~24 g",e:"C ~46 g",f:"G ~24 g"}],
+       L:[{a:"Porción de tarta de acelga y ricota",b:"2½ porciones",c:"≈638 kcal",d:"P ~30 g",e:"C ~58 g",f:"G ~30 g"}]}},
+
+    /* ============ EMPANADAS (unidades) ============ */
+    {id:"em1",cat:"Empanadas",n:"Empanadas de carne al horno",
+     kcal:{S:368,M:552,L:736},
+     pasos:["Cocinás el relleno de carne picada magra con cebolla, morrón, huevo duro y aceitunas; condimentás con comino y pimentón.",
+            "Armás las empanadas con tapas de horno y las cocinás a 200°C por 20-25 min. 1 empanada = 184 kcal. Servís 2 (S), 3 (M) o 4 (L)."],
+     ing:{
+       S:[{a:"Empanadas de carne al horno",b:"2 unidades",c:"368 kcal",d:"P ~16 g",e:"C ~40 g",f:"G ~16 g"}],
+       M:[{a:"Empanadas de carne al horno",b:"3 unidades",c:"552 kcal",d:"P ~24 g",e:"C ~60 g",f:"G ~24 g"}],
+       L:[{a:"Empanadas de carne al horno",b:"4 unidades",c:"736 kcal",d:"P ~32 g",e:"C ~80 g",f:"G ~32 g"}]}},
+
+    {id:"em2",cat:"Empanadas",n:"Empanadas de pollo",
+     kcal:{S:332,M:498,L:664},
+     pasos:["Cocinás el relleno de pollo cocido desmenuzado con cebolla, morrón y condimentos (pimentón, ajo, comino).",
+            "Armás las empanadas y horneás a 200°C por 20-25 min. 1 empanada = 166 kcal. Servís 2 (S), 3 (M) o 4 (L)."],
+     ing:{
+       S:[{a:"Empanadas de pollo",b:"2 unidades",c:"332 kcal",d:"P ~20 g",e:"C ~38 g",f:"G ~10 g"}],
+       M:[{a:"Empanadas de pollo",b:"3 unidades",c:"498 kcal",d:"P ~30 g",e:"C ~57 g",f:"G ~15 g"}],
+       L:[{a:"Empanadas de pollo",b:"4 unidades",c:"664 kcal",d:"P ~40 g",e:"C ~76 g",f:"G ~20 g"}]}},
+
+    {id:"em3",cat:"Empanadas",n:"Empanadas de verdura",
+     kcal:{S:306,M:459,L:612},
+     pasos:["Cocinás el relleno de acelga o espinaca con ricota, huevo, queso rallado y condimentos.",
+            "Armás las empanadas y horneás a 200°C por 20-25 min. 1 empanada = 153 kcal. Servís 2 (S), 3 (M) o 4 (L)."],
+     ing:{
+       S:[{a:"Empanadas de verdura",b:"2 unidades",c:"306 kcal",d:"P ~12 g",e:"C ~38 g",f:"G ~12 g"}],
+       M:[{a:"Empanadas de verdura",b:"3 unidades",c:"459 kcal",d:"P ~18 g",e:"C ~57 g",f:"G ~18 g"}],
+       L:[{a:"Empanadas de verdura",b:"4 unidades",c:"612 kcal",d:"P ~24 g",e:"C ~76 g",f:"G ~24 g"}]}},
+  ];
+
+  /* ---- CATEGORÍAS ---- */
+  const CATS = ["Todas","Desayunos y meriendas","Con pollo","Con carne vacuna","Con cerdo","Con pescado","Vegetarianos","Veganos","Ensaladas completas","Tartas","Empanadas"];
+  let curCat = "Todas";
+  let curSize = "M"; // S / M / L
+  let searchQ = "";
+
+  function buildRecCats(){
+    const wrap = document.getElementById("recCats");
+    if(!wrap) return;
+    wrap.innerHTML = CATS.map(c=>`<button class="rec-cat-btn${c===curCat?" on":""}" data-cat="${c}">${c}</button>`).join("");
+    wrap.querySelectorAll(".rec-cat-btn").forEach(b=>{
+      b.addEventListener("click",()=>{curCat=b.dataset.cat;buildRecCats();renderRecs();});
+    });
+  }
+
+  function renderRecs(){
+    const list = document.getElementById("recList");
+    if(!list) return;
+    const q = searchQ.toLowerCase();
+    const filtered = RECETAS.filter(r=>{
+      const catOk = curCat==="Todas" || r.cat===curCat;
+      const qOk = !q || r.n.toLowerCase().includes(q) || r.cat.toLowerCase().includes(q);
+      return catOk && qOk;
+    });
+    if(!filtered.length){list.innerHTML='<p class="rec-empty">No encontramos recetas con esa búsqueda.</p>';return;}
+    list.innerHTML = filtered.map(r=>buildRecCard(r)).join("");
+    list.querySelectorAll(".rec-card-head").forEach(h=>{
+      h.addEventListener("click",()=>{
+        const card = h.closest(".rec-card");
+        const wasOpen = card.classList.contains("open");
+        // Cerrar todas
+        list.querySelectorAll(".rec-card.open").forEach(c=>c.classList.remove("open"));
+        if(!wasOpen){
+          card.classList.add("open");
+          buildSizeTabsFor(card, card.dataset.id);
+        }
+      });
+    });
+  }
+
+  function buildRecCard(r){
+    const isWarm = CAT_COLOR[r.cat];
+    const tagCls = isWarm ? "rec-cat-tag wm" : "rec-cat-tag";
+    return `<div class="rec-card" data-id="${r.id}">
+      <div class="rec-card-head">
+        <div class="rec-nm">${r.n}</div>
+        <span class="${tagCls}">${r.cat}</span>
+        <span class="rec-arr">▾</span>
+      </div>
+      <div class="rec-kcal-row">
+        <div class="rec-kcal"><b>${r.kcal.S}</b><span>S · kcal</span></div>
+        <div class="rec-kcal"><b>${r.kcal.M}</b><span>M · kcal</span></div>
+        <div class="rec-kcal"><b>${r.kcal.L}</b><span>L · kcal</span></div>
+      </div>
+      <div class="rec-body" id="rbody-${r.id}">
+        <div class="rec-tbl-title">📋 Preparación</div>
+        <div class="rec-steps">${r.pasos.map((p,i)=>`<b>Paso ${i+1}.</b> ${p}`).join("<br><br>")}</div>
+        <div class="rec-tbl-title">🛒 Ingredientes</div>
+        <div class="rec-size-tabs" id="rtabs-${r.id}">
+          <button class="rec-size-tab${curSize==="S"?" on":""}" data-sz="S">S (~${r.kcal.S} kcal)</button>
+          <button class="rec-size-tab${curSize==="M"?" on":""}" data-sz="M">M (~${r.kcal.M} kcal)</button>
+          <button class="rec-size-tab${curSize==="L"?" on":""}" data-sz="L">L (~${r.kcal.L} kcal)</button>
+        </div>
+        <div class="tblwrap" id="ring-${r.id}">${buildIngTable(r, curSize)}</div>
+      </div>
+    </div>`;
+  }
+
+  function buildIngTable(r, sz){
+    const rows = r.ing[sz];
+    if(!rows||!rows.length) return "<p style='color:var(--muted);font-size:.82rem'>Sin detalle para este tamaño.</p>";
+    return `<table class="rec-ing-tbl">
+      <thead><tr><th>Ingrediente</th><th>Cantidad</th><th>kcal</th><th>Prot</th><th>Carb</th><th>Gra</th></tr></thead>
+      <tbody>${rows.map(row=>`<tr>
+        <td>${row.a}</td>
+        <td>${row.b||"-"}</td>
+        <td>${row.c||"-"}</td>
+        <td>${row.d||"-"}</td>
+        <td>${row.e||"-"}</td>
+        <td>${row.f||"-"}</td>
+      </tr>`).join("")}</tbody>
+    </table>`;
+  }
+
+  function buildSizeTabsFor(card, recId){
+    const tabsEl = card.querySelector(`#rtabs-${recId}`);
+    if(!tabsEl) return;
+    const rec = RECETAS.find(r=>r.id===recId);
+    if(!rec) return;
+    tabsEl.querySelectorAll(".rec-size-tab").forEach(t=>{
+      t.addEventListener("click",()=>{
+        curSize = t.dataset.sz;
+        tabsEl.querySelectorAll(".rec-size-tab").forEach(x=>x.classList.toggle("on", x.dataset.sz===curSize));
+        // También actualizar otros cards abiertos
+        document.querySelectorAll(".rec-size-tab").forEach(x=>x.classList.toggle("on", x.dataset.sz===curSize));
+        // Re-render tabla solo de esta card
+        const tbl = card.querySelector(`#ring-${recId}`);
+        if(tbl) tbl.innerHTML = buildIngTable(rec, curSize);
+        // Actualizar todas las tablas abiertas
+        document.querySelectorAll(".rec-card.open").forEach(oc=>{
+          const oid = oc.dataset.id;
+          const orec = RECETAS.find(r=>r.id===oid);
+          if(orec){const ot=oc.querySelector(`#ring-${oid}`);if(ot)ot.innerHTML=buildIngTable(orec,curSize);}
+        });
+      });
+    });
+  }
+
+  /* Busqueda */
+  const searchEl = document.getElementById("recSearch");
+  if(searchEl) searchEl.addEventListener("input",()=>{searchQ=searchEl.value;renderRecs();});
+
+  /* Inicializar al entrar en la vista */
+  const origShow = window._showHook || null;
+  document.addEventListener("1dz:view", function(e){
+    if(e && e.detail === "recetas"){
+      buildRecCats();
+      renderRecs();
+    }
+  });
+
+  /* Hook en la función show() */
+  const _origShowFn = window.show;
+  window.show = function(v){
+    if(typeof _origShowFn==="function") _origShowFn(v);
+    if(v==="recetas"){
+      buildRecCats();
+      renderRecs();
+    }
+  };
+})();
 
 </script>
 
