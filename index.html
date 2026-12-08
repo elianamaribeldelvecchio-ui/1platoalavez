@@ -3296,8 +3296,9 @@ async function loadRoles(){
   MYCOACH = null; AMCOACH = null;
   const co = await sb.from("coaches").select("user_id,name,code").eq("user_id", ME.id).maybeSingle();
   if(co.data) AMCOACH = co.data;
-  const li = await sb.from("links").select("coach_id").eq("student_id", ME.id).limit(1);
-  if(li.data && li.data.length){ const c = await sb.from("coaches").select("user_id,name").eq("user_id", li.data[0].coach_id).maybeSingle(); MYCOACH = {id:li.data[0].coach_id, name:(c.data&&c.data.name)||"tu entrenadora"}; }
+  const li = await sb.from("links").select("coach_id,recetas_ok").eq("student_id", ME.id).limit(1);
+  if(li.data && li.data.length){ const c = await sb.from("coaches").select("user_id,name").eq("user_id", li.data[0].coach_id).maybeSingle(); MYCOACH = {id:li.data[0].coach_id, name:(c.data&&c.data.name)||"tu entrenadora"}; window._recetasOk = !!(li.data[0].recetas_ok); }
+  else { window._recetasOk = false; }
 }
 function applyPayload(P){
   if(P.n && !(S.profile.name||"").trim()) S.profile.name = P.n;
@@ -3477,11 +3478,12 @@ async function askNewPassword(){
 /* --- panel de la entrenadora --- */
 async function loadCloudStudents(){
   cloudStus = []; if(!AMCOACH) return;
-  const li = await sb.from("links").select("student_id,created_at").eq("coach_id", ME.id);
+  const li = await sb.from("links").select("student_id,created_at,recetas_ok").eq("coach_id", ME.id);
   const ids = (li.data||[]).map(x => x.student_id); if(!ids.length) return;
+  const linksMap = {}; (li.data||[]).forEach(r => linksMap[r.student_id] = r);
   const sd = await sb.from("shared_data").select("user_id,name,data,updated_at").in("user_id", ids);
   const map = {}; (sd.data||[]).forEach(r => map[r.user_id] = r);
-  cloudStus = ids.map(id => map[id] || {user_id:id, name:"(sin datos todavía)", data:{}, updated_at:null})
+  cloudStus = ids.map(id => { const base = map[id] || {user_id:id, name:"(sin datos todavía)", data:{}, updated_at:null}; base.recetas_ok = !!(linksMap[id]&&linksMap[id].recetas_ok); return base; })
     .sort((a,b) => (a.name||"").localeCompare(b.name||""));
 }
 async function renderCoachCloud(){
@@ -3597,8 +3599,19 @@ function openStu(id){
       h += `<p style="font-size:.85rem;color:var(--muted)">Todavía no hay registros deportivos.</p>`;
     }
   }
-  h += `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px"><button class="btn" id="stuChat">💬 Chat</button><button class="btn sec" id="stuEditPlan">✏️ Editar plan</button><button class="btn sec" id="stuUnlink" style="color:#c8364b">Desvincular</button></div>`;
+  const recOk = !!s.recetas_ok;
+  h += `<div style="display:flex;align-items:center;gap:10px;margin-top:14px;padding:10px 12px;background:var(--bg);border-radius:12px;border:1px solid var(--line)"><span style="font-size:.9rem;flex:1">📖 Acceso a Recetas</span><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="stuRecetasToggle"${recOk?" checked":""}><span style="font-size:.85rem;color:${recOk?"var(--accent)":"var(--muted)"}">${recOk?"Habilitado":"Sin acceso"}</span></label></div>`;
+  h += `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px"><button class="btn" id="stuChat">💬 Chat</button><button class="btn sec" id="stuEditPlan">✏️ Editar plan</button><button class="btn sec" id="stuUnlink" style="color:#c8364b">Desvincular</button></div>`;
   $("stuTitle").textContent = s.name || "Alumno"; $("stuBody").innerHTML = h; $("ovStu").classList.add("open");
+  const toggleRec = $("stuRecetasToggle");
+  if(toggleRec) toggleRec.onchange = async function(){
+    const val = this.checked;
+    await sb.from("links").update({recetas_ok: val}).eq("coach_id", ME.id).eq("student_id", id);
+    s.recetas_ok = val;
+    this.nextSibling.textContent = val ? "Habilitado" : "Sin acceso";
+    this.nextSibling.style.color = val ? "var(--accent)" : "var(--muted)";
+    toast(val ? "✅ Acceso a Recetas habilitado" : "🔒 Acceso a Recetas desactivado");
+  };
   $("stuChat").onclick = () => openChat(ME.id, id, "💬 " + (s.name||"Alumno"));
   $("stuEditPlan").onclick = () => {
     $("ovStu").classList.remove("open");
@@ -3859,6 +3872,8 @@ if(firstRun && !PENDING){
     "Ensaladas completas": false,
     "Tartas": true,
     "Empanadas": true,
+    "Salsas y aderezos": false,
+    "Helados y postres": false,
   };
 
   /* ---- DATA ---- */
@@ -4920,10 +4935,318 @@ if(firstRun && !PENDING){
        S:[{a:"Empanadas de verdura",b:"2 unidades",c:"306 kcal",d:"P ~12 g",e:"C ~38 g",f:"G ~12 g"}],
        M:[{a:"Empanadas de verdura",b:"3 unidades",c:"459 kcal",d:"P ~18 g",e:"C ~57 g",f:"G ~18 g"}],
        L:[{a:"Empanadas de verdura",b:"4 unidades",c:"612 kcal",d:"P ~24 g",e:"C ~76 g",f:"G ~24 g"}]}},
+
+    /* ============ SALSAS Y ADEREZOS ============ */
+    {id:"sa1",cat:"Salsas y aderezos",n:"Chimichurri liviano",
+     kcal:{S:29,M:29,L:29},
+     pasos:["Picás el perejil bien fino junto con el ajo.",
+            "Mezclás con el aceite, vinagre, agua, orégano y pimentón. Guardás en frasco en heladera."],
+     ing:{
+       S:[{a:"Perejil fresco",b:"30 g"},{a:"Ajo",b:"6 g"},{a:"Aceite",b:"30 g",c:"270 kcal"},{a:"Vinagre",b:"40 g"},{a:"Agua",b:"40 g"},{a:"Orégano",b:"2 g"},{a:"Pimentón",b:"2 g"}],
+       M:[{a:"Perejil fresco",b:"30 g"},{a:"Ajo",b:"6 g"},{a:"Aceite",b:"30 g",c:"270 kcal"},{a:"Vinagre",b:"40 g"},{a:"Agua",b:"40 g"},{a:"Orégano",b:"2 g"},{a:"Pimentón",b:"2 g"}],
+       L:[{a:"Perejil fresco",b:"30 g"},{a:"Ajo",b:"6 g"},{a:"Aceite",b:"30 g",c:"270 kcal"},{a:"Vinagre",b:"40 g"},{a:"Agua",b:"40 g"},{a:"Orégano",b:"2 g"},{a:"Pimentón",b:"2 g"}]}},
+    {id:"sa2",cat:"Salsas y aderezos",n:"Salsa criolla",
+     kcal:{S:23,M:23,L:23},
+     pasos:["Cortás el tomate, la cebolla y el morrón en cubitos pequeños.",
+            "Mezclás con el aceite y el vinagre. Dejás reposar 30 min antes de servir."],
+     ing:{
+       S:[{a:"Tomate",b:"150 g"},{a:"Cebolla",b:"100 g"},{a:"Morrón",b:"100 g"},{a:"Aceite",b:"15 g",c:"135 kcal"},{a:"Vinagre",b:"30 g"}],
+       M:[{a:"Tomate",b:"150 g"},{a:"Cebolla",b:"100 g"},{a:"Morrón",b:"100 g"},{a:"Aceite",b:"15 g",c:"135 kcal"},{a:"Vinagre",b:"30 g"}],
+       L:[{a:"Tomate",b:"150 g"},{a:"Cebolla",b:"100 g"},{a:"Morrón",b:"100 g"},{a:"Aceite",b:"15 g",c:"135 kcal"},{a:"Vinagre",b:"30 g"}]}},
+    {id:"sa3",cat:"Salsas y aderezos",n:"Salsa de yogur y verdeo",
+     kcal:{S:12,M:12,L:12},
+     pasos:["Picás el verdeo y el ajo muy fino.",
+            "Mezclás con el yogur y el jugo de limón. Guardás en heladera."],
+     ing:{
+       S:[{a:"Yogur natural descremado",b:"200 g"},{a:"Verdeo",b:"20 g"},{a:"Ajo",b:"3 g"},{a:"Jugo de limón",b:"10 g"}],
+       M:[{a:"Yogur natural descremado",b:"200 g"},{a:"Verdeo",b:"20 g"},{a:"Ajo",b:"3 g"},{a:"Jugo de limón",b:"10 g"}],
+       L:[{a:"Yogur natural descremado",b:"200 g"},{a:"Verdeo",b:"20 g"},{a:"Ajo",b:"3 g"},{a:"Jugo de limón",b:"10 g"}]}},
+    {id:"sa4",cat:"Salsas y aderezos",n:"Aderezo de mostaza y miel",
+     kcal:{S:13,M:13,L:13},
+     pasos:["Mezclás la mostaza con la miel y el yogur.",
+            "Sumás el jugo de limón y batís hasta integrar. Guardás en heladera."],
+     ing:{
+       S:[{a:"Mostaza",b:"30 g"},{a:"Miel",b:"15 g"},{a:"Yogur natural descremado",b:"60 g"},{a:"Jugo de limón",b:"10 g"}],
+       M:[{a:"Mostaza",b:"30 g"},{a:"Miel",b:"15 g"},{a:"Yogur natural descremado",b:"60 g"},{a:"Jugo de limón",b:"10 g"}],
+       L:[{a:"Mostaza",b:"30 g"},{a:"Miel",b:"15 g"},{a:"Yogur natural descremado",b:"60 g"},{a:"Jugo de limón",b:"10 g"}]}},
+    {id:"sa5",cat:"Salsas y aderezos",n:"Alioli liviano",
+     kcal:{S:13,M:13,L:13},
+     pasos:["Rallás o prensás el ajo y lo mezclás con el yogur griego y la mayonesa light.",
+            "Sumás el jugo de limón, integrás bien y guardás en heladera."],
+     ing:{
+       S:[{a:"Yogur griego descremado",b:"150 g"},{a:"Mayonesa light",b:"30 g"},{a:"Ajo",b:"5 g"},{a:"Jugo de limón",b:"10 g"}],
+       M:[{a:"Yogur griego descremado",b:"150 g"},{a:"Mayonesa light",b:"30 g"},{a:"Ajo",b:"5 g"},{a:"Jugo de limón",b:"10 g"}],
+       L:[{a:"Yogur griego descremado",b:"150 g"},{a:"Mayonesa light",b:"30 g"},{a:"Ajo",b:"5 g"},{a:"Jugo de limón",b:"10 g"}]}},
+    {id:"sa6",cat:"Salsas y aderezos",n:"Salsa golf liviana",
+     kcal:{S:14,M:14,L:14},
+     pasos:["Mezclás el yogur griego con la mayonesa light.",
+            "Sumás el kétchup y batís hasta obtener una salsa homogénea. Guardás en heladera."],
+     ing:{
+       S:[{a:"Yogur griego descremado",b:"100 g"},{a:"Mayonesa light",b:"20 g"},{a:"Kétchup",b:"25 g"}],
+       M:[{a:"Yogur griego descremado",b:"100 g"},{a:"Mayonesa light",b:"20 g"},{a:"Kétchup",b:"25 g"}],
+       L:[{a:"Yogur griego descremado",b:"100 g"},{a:"Mayonesa light",b:"20 g"},{a:"Kétchup",b:"25 g"}]}},
+    {id:"sa7",cat:"Salsas y aderezos",n:"Tzatziki (yogur y pepino)",
+     kcal:{S:17,M:17,L:17},
+     pasos:["Rallás el pepino, lo escurrís bien apretando con un repasador para sacarle el agua.",
+            "Mezclás con el yogur griego, el aceite, limón y ajo picado. Heladera al menos 30 min."],
+     ing:{
+       S:[{a:"Yogur griego descremado",b:"200 g"},{a:"Pepino",b:"100 g"},{a:"Aceite",b:"5 g"},{a:"Jugo de limón",b:"10 g"},{a:"Ajo",b:"4 g"}],
+       M:[{a:"Yogur griego descremado",b:"200 g"},{a:"Pepino",b:"100 g"},{a:"Aceite",b:"5 g"},{a:"Jugo de limón",b:"10 g"},{a:"Ajo",b:"4 g"}],
+       L:[{a:"Yogur griego descremado",b:"200 g"},{a:"Pepino",b:"100 g"},{a:"Aceite",b:"5 g"},{a:"Jugo de limón",b:"10 g"},{a:"Ajo",b:"4 g"}]}},
+    {id:"sa8",cat:"Salsas y aderezos",n:"Salsa de tomate casera",
+     kcal:{S:46,M:46,L:46},
+     pasos:["Sofreís la cebolla y el ajo picado en el aceite a fuego medio hasta que transparenten.",
+            "Sumás el puré o pulpa de tomate y la albahaca. Cociná a fuego bajo 20 min revolviendo."],
+     ing:{
+       S:[{a:"Puré o pulpa de tomate",b:"500 g"},{a:"Cebolla",b:"100 g"},{a:"Ajo",b:"6 g"},{a:"Aceite",b:"10 g"},{a:"Albahaca fresca",b:"5 g"}],
+       M:[{a:"Puré o pulpa de tomate",b:"500 g"},{a:"Cebolla",b:"100 g"},{a:"Ajo",b:"6 g"},{a:"Aceite",b:"10 g"},{a:"Albahaca fresca",b:"5 g"}],
+       L:[{a:"Puré o pulpa de tomate",b:"500 g"},{a:"Cebolla",b:"100 g"},{a:"Ajo",b:"6 g"},{a:"Aceite",b:"10 g"},{a:"Albahaca fresca",b:"5 g"}]}},
+    {id:"sa9",cat:"Salsas y aderezos",n:"Hummus",
+     kcal:{S:65,M:65,L:65},
+     pasos:["Cociná los garbanzos secos hasta que estén muy tiernos (o usá de lata bien escurridos).",
+            "Procesás con el tahini, limón, ajo, aceite y agua hasta obtener una crema suave."],
+     ing:{
+       S:[{a:"Garbanzos secos",b:"100 g"},{a:"Tahini",b:"20 g"},{a:"Jugo de limón",b:"30 g"},{a:"Ajo",b:"5 g"},{a:"Aceite",b:"10 g"},{a:"Agua",b:"60 g"}],
+       M:[{a:"Garbanzos secos",b:"100 g"},{a:"Tahini",b:"20 g"},{a:"Jugo de limón",b:"30 g"},{a:"Ajo",b:"5 g"},{a:"Aceite",b:"10 g"},{a:"Agua",b:"60 g"}],
+       L:[{a:"Garbanzos secos",b:"100 g"},{a:"Tahini",b:"20 g"},{a:"Jugo de limón",b:"30 g"},{a:"Ajo",b:"5 g"},{a:"Aceite",b:"10 g"},{a:"Agua",b:"60 g"}]}},
+    {id:"sa10",cat:"Salsas y aderezos",n:"Guacamole",
+     kcal:{S:43,M:43,L:43},
+     pasos:["Pisás la palta con un tenedor hasta lograr la textura que te guste.",
+            "Sumás el tomate y la cebolla en cubitos pequeños y el jugo de limón. Mezclás y servís al momento."],
+     ing:{
+       S:[{a:"Palta",b:"200 g"},{a:"Tomate",b:"80 g"},{a:"Cebolla",b:"40 g"},{a:"Jugo de limón",b:"15 g"}],
+       M:[{a:"Palta",b:"200 g"},{a:"Tomate",b:"80 g"},{a:"Cebolla",b:"40 g"},{a:"Jugo de limón",b:"15 g"}],
+       L:[{a:"Palta",b:"200 g"},{a:"Tomate",b:"80 g"},{a:"Cebolla",b:"40 g"},{a:"Jugo de limón",b:"15 g"}]}},
+    {id:"sa11",cat:"Salsas y aderezos",n:"Vinagreta clásica rendidora",
+     kcal:{S:42,M:42,L:42},
+     pasos:["Mezclás el aceite con el vinagre, la mostaza y el agua en un frasco con tapa.",
+            "Agitás bien hasta emulsionar. Guardás en heladera y agitás antes de cada uso."],
+     ing:{
+       S:[{a:"Aceite",b:"30 g",c:"270 kcal"},{a:"Vinagre",b:"30 g"},{a:"Mostaza",b:"10 g"},{a:"Agua",b:"30 g"}],
+       M:[{a:"Aceite",b:"30 g",c:"270 kcal"},{a:"Vinagre",b:"30 g"},{a:"Mostaza",b:"10 g"},{a:"Agua",b:"30 g"}],
+       L:[{a:"Aceite",b:"30 g",c:"270 kcal"},{a:"Vinagre",b:"30 g"},{a:"Mostaza",b:"10 g"},{a:"Agua",b:"30 g"}]}},
+    {id:"sa12",cat:"Salsas y aderezos",n:"Aderezo de limón y hierbas",
+     kcal:{S:24,M:24,L:24},
+     pasos:["Exprimís el limón y mezclás el jugo con el aceite, el agua y la mostaza.",
+            "Sumás el perejil picado fino y emulsionás bien con un tenedor o batidor."],
+     ing:{
+       S:[{a:"Jugo de limón",b:"40 g"},{a:"Aceite",b:"15 g"},{a:"Agua",b:"30 g"},{a:"Mostaza",b:"5 g"},{a:"Perejil fresco",b:"5 g"}],
+       M:[{a:"Jugo de limón",b:"40 g"},{a:"Aceite",b:"15 g"},{a:"Agua",b:"30 g"},{a:"Mostaza",b:"5 g"},{a:"Perejil fresco",b:"5 g"}],
+       L:[{a:"Jugo de limón",b:"40 g"},{a:"Aceite",b:"15 g"},{a:"Agua",b:"30 g"},{a:"Mostaza",b:"5 g"},{a:"Perejil fresco",b:"5 g"}]}},
+    {id:"sa13",cat:"Salsas y aderezos",n:"Salsa de soja, limón y miel",
+     kcal:{S:11,M:11,L:11},
+     pasos:["Mezclás la salsa de soja con la miel, el jugo de limón y el agua.",
+            "Sumás el ajo picado o prensado. Revolvés bien y usás al momento o guardás en heladera."],
+     ing:{
+       S:[{a:"Salsa de soja",b:"40 g"},{a:"Miel",b:"10 g"},{a:"Jugo de limón",b:"20 g"},{a:"Agua",b:"20 g"},{a:"Ajo",b:"3 g"}],
+       M:[{a:"Salsa de soja",b:"40 g"},{a:"Miel",b:"10 g"},{a:"Jugo de limón",b:"20 g"},{a:"Agua",b:"20 g"},{a:"Ajo",b:"3 g"}],
+       L:[{a:"Salsa de soja",b:"40 g"},{a:"Miel",b:"10 g"},{a:"Jugo de limón",b:"20 g"},{a:"Agua",b:"20 g"},{a:"Ajo",b:"3 g"}]}},
+    {id:"sa14",cat:"Salsas y aderezos",n:"Dip de ricota y hierbas",
+     kcal:{S:24,M:24,L:24},
+     pasos:["Procesás o batís la ricota con el yogur hasta obtener una crema lisa.",
+            "Sumás el perejil picado y el ajo. Condimentás con sal y pimienta. Heladera 30 min."],
+     ing:{
+       S:[{a:"Ricota descremada",b:"200 g"},{a:"Yogur natural descremado",b:"50 g"},{a:"Perejil fresco",b:"5 g"},{a:"Ajo",b:"3 g"}],
+       M:[{a:"Ricota descremada",b:"200 g"},{a:"Yogur natural descremado",b:"50 g"},{a:"Perejil fresco",b:"5 g"},{a:"Ajo",b:"3 g"}],
+       L:[{a:"Ricota descremada",b:"200 g"},{a:"Yogur natural descremado",b:"50 g"},{a:"Perejil fresco",b:"5 g"},{a:"Ajo",b:"3 g"}]}},
+    {id:"sa15",cat:"Salsas y aderezos",n:"Pesto liviano",
+     kcal:{S:40,M:40,L:40},
+     pasos:["Procesás la albahaca con las nueces, el queso rallado, el ajo y el aceite.",
+            "Sumás el agua de a poco hasta lograr la consistencia que querés. Guardás en heladera."],
+     ing:{
+       S:[{a:"Albahaca fresca",b:"40 g"},{a:"Queso rallado",b:"15 g"},{a:"Nueces",b:"15 g"},{a:"Aceite",b:"20 g"},{a:"Agua",b:"40 g"},{a:"Ajo",b:"3 g"}],
+       M:[{a:"Albahaca fresca",b:"40 g"},{a:"Queso rallado",b:"15 g"},{a:"Nueces",b:"15 g"},{a:"Aceite",b:"20 g"},{a:"Agua",b:"40 g"},{a:"Ajo",b:"3 g"}],
+       L:[{a:"Albahaca fresca",b:"40 g"},{a:"Queso rallado",b:"15 g"},{a:"Nueces",b:"15 g"},{a:"Aceite",b:"20 g"},{a:"Agua",b:"40 g"},{a:"Ajo",b:"3 g"}]}},
+    {id:"sa16",cat:"Salsas y aderezos",n:"Salsa barbacoa casera",
+     kcal:{S:7,M:7,L:7},
+     pasos:["Mezclás el puré de tomate con el kétchup, la miel, el vinagre, la salsa de soja y el pimentón.",
+            "Cociná a fuego bajo 10 min revolviendo hasta que espese un poco. Guardás en heladera."],
+     ing:{
+       S:[{a:"Puré o pulpa de tomate",b:"200 g"},{a:"Kétchup",b:"30 g"},{a:"Miel",b:"10 g"},{a:"Vinagre",b:"20 g"},{a:"Salsa de soja",b:"10 g"},{a:"Pimentón",b:"3 g"}],
+       M:[{a:"Puré o pulpa de tomate",b:"200 g"},{a:"Kétchup",b:"30 g"},{a:"Miel",b:"10 g"},{a:"Vinagre",b:"20 g"},{a:"Salsa de soja",b:"10 g"},{a:"Pimentón",b:"3 g"}],
+       L:[{a:"Puré o pulpa de tomate",b:"200 g"},{a:"Kétchup",b:"30 g"},{a:"Miel",b:"10 g"},{a:"Vinagre",b:"20 g"},{a:"Salsa de soja",b:"10 g"},{a:"Pimentón",b:"3 g"}]}},
+    {id:"sa17",cat:"Salsas y aderezos",n:"Salsa blanca liviana de queso",
+     kcal:{S:49,M:49,L:49},
+     pasos:["Disolvés la fécula de maíz en un poco de leche fría y mezclás con el resto de la leche en una cacerola.",
+            "Cociná a fuego medio revolviendo hasta que espese. Fuera del fuego sumás los quesos y mezclás bien."],
+     ing:{
+       S:[{a:"Leche descremada",b:"250 g"},{a:"Fécula de maíz",b:"12 g"},{a:"Queso cremoso light",b:"50 g"},{a:"Queso rallado",b:"10 g"}],
+       M:[{a:"Leche descremada",b:"250 g"},{a:"Fécula de maíz",b:"12 g"},{a:"Queso cremoso light",b:"50 g"},{a:"Queso rallado",b:"10 g"}],
+       L:[{a:"Leche descremada",b:"250 g"},{a:"Fécula de maíz",b:"12 g"},{a:"Queso cremoso light",b:"50 g"},{a:"Queso rallado",b:"10 g"}]}},
+
+    /* ============ HELADOS Y POSTRES ============ */
+    {id:"hp1",cat:"Helados y postres",n:"Helado proteico de frutilla",
+     kcal:{S:131,M:131,L:131},
+     pasos:["Licuás las frutillas con la leche descremada y la proteína bien frío.",
+            "Freezer 3–4 h, batiendo con tenedor cada 45 min (o en máquina de helados). Rinde 3 porciones."],
+     ing:{
+       S:[{a:"Frutillas",b:"300 g"},{a:"Leche descremada",b:"200 g"},{a:"Proteína en polvo (whey ~75%)",b:"60 g"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Frutillas",b:"300 g"},{a:"Leche descremada",b:"200 g"},{a:"Proteína en polvo (whey ~75%)",b:"60 g"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Frutillas",b:"300 g"},{a:"Leche descremada",b:"200 g"},{a:"Proteína en polvo (whey ~75%)",b:"60 g"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp2",cat:"Helados y postres",n:"Helado proteico de chocolate",
+     kcal:{S:105,M:105,L:105},
+     pasos:["Mezclás el yogur griego, la leche, la proteína y el cacao hasta que no queden grumos.",
+            "Freezer 3 h revolviendo cada 45 min. Rinde 4 porciones."],
+     ing:{
+       S:[{a:"Yogur griego descremado",b:"400 g"},{a:"Leche descremada",b:"100 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Cacao amargo en polvo",b:"15 g"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Yogur griego descremado",b:"400 g"},{a:"Leche descremada",b:"100 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Cacao amargo en polvo",b:"15 g"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Yogur griego descremado",b:"400 g"},{a:"Leche descremada",b:"100 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Cacao amargo en polvo",b:"15 g"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp3",cat:"Helados y postres",n:"Helado de banana y maní",
+     kcal:{S:165,M:165,L:165},
+     pasos:["Congelás las bananas en rodajas.",
+            "Procesás con el resto de los ingredientes hasta que quede cremoso. Comelo al momento o freezer 1 h. Rinde 3 porciones."],
+     ing:{
+       S:[{a:"Banana",b:"240 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Pasta de maní",b:"20 g"},{a:"Leche descremada",b:"100 g"}],
+       M:[{a:"Banana",b:"240 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Pasta de maní",b:"20 g"},{a:"Leche descremada",b:"100 g"}],
+       L:[{a:"Banana",b:"240 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Pasta de maní",b:"20 g"},{a:"Leche descremada",b:"100 g"}]}},
+    {id:"hp4",cat:"Helados y postres",n:"Helado de frutos rojos con agua",
+     kcal:{S:119,M:119,L:119},
+     pasos:["Licuás los frutos rojos congelados con el agua y la proteína.",
+            "Servís como helado soft o freezer 2 h. Rinde 3 porciones."],
+     ing:{
+       S:[{a:"Frutos rojos congelados",b:"300 g"},{a:"Agua",b:"150 g"},{a:"Proteína en polvo (whey)",b:"60 g"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Frutos rojos congelados",b:"300 g"},{a:"Agua",b:"150 g"},{a:"Proteína en polvo (whey)",b:"60 g"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Frutos rojos congelados",b:"300 g"},{a:"Agua",b:"150 g"},{a:"Proteína en polvo (whey)",b:"60 g"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp5",cat:"Helados y postres",n:"Helado de café proteico",
+     kcal:{S:90,M:90,L:90},
+     pasos:["Disolvés el café instantáneo en la leche descremada.",
+            "Licuás con la proteína, el cacao y el edulcorante. Freezer 3 h revolviendo cada 45 min. Rinde 3 porciones."],
+     ing:{
+       S:[{a:"Leche descremada",b:"300 g"},{a:"Proteína en polvo (whey)",b:"40 g"},{a:"Cacao amargo en polvo",b:"5 g"},{a:"Café instantáneo",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Leche descremada",b:"300 g"},{a:"Proteína en polvo (whey)",b:"40 g"},{a:"Cacao amargo en polvo",b:"5 g"},{a:"Café instantáneo",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Leche descremada",b:"300 g"},{a:"Proteína en polvo (whey)",b:"40 g"},{a:"Cacao amargo en polvo",b:"5 g"},{a:"Café instantáneo",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp6",cat:"Helados y postres",n:"Helado de coco y ananá (vegano)",
+     kcal:{S:124,M:124,L:124},
+     pasos:["Licuás el ananá congelado con el agua, el coco rallado y la proteína vegana.",
+            "Servís al momento o freezer 1–2 h. Rinde 3 porciones."],
+     ing:{
+       S:[{a:"Ananá",b:"300 g"},{a:"Coco rallado",b:"15 g"},{a:"Agua",b:"100 g"},{a:"Proteína vegana en polvo (arveja)",b:"30 g"}],
+       M:[{a:"Ananá",b:"300 g"},{a:"Coco rallado",b:"15 g"},{a:"Agua",b:"100 g"},{a:"Proteína vegana en polvo (arveja)",b:"30 g"}],
+       L:[{a:"Ananá",b:"300 g"},{a:"Coco rallado",b:"15 g"},{a:"Agua",b:"100 g"},{a:"Proteína vegana en polvo (arveja)",b:"30 g"}]}},
+    {id:"hp7",cat:"Helados y postres",n:"Helado de yogur y frutos rojos",
+     kcal:{S:91,M:91,L:91},
+     pasos:["Mezclás el yogur con la miel y los frutos rojos pisados.",
+            "Freezer 3 h revolviendo cada 45 min. Rinde 4 porciones."],
+     ing:{
+       S:[{a:"Yogur griego descremado",b:"400 g"},{a:"Frutos rojos congelados",b:"200 g"},{a:"Miel",b:"15 g"}],
+       M:[{a:"Yogur griego descremado",b:"400 g"},{a:"Frutos rojos congelados",b:"200 g"},{a:"Miel",b:"15 g"}],
+       L:[{a:"Yogur griego descremado",b:"400 g"},{a:"Frutos rojos congelados",b:"200 g"},{a:"Miel",b:"15 g"}]}},
+    {id:"hp8",cat:"Helados y postres",n:"Helado de mango con leche",
+     kcal:{S:65,M:65,L:65},
+     pasos:["Licuás el mango con la leche descremada y el edulcorante.",
+            "Freezer 3 h revolviendo cada 45 min. Rinde 4 porciones."],
+     ing:{
+       S:[{a:"Mango",b:"300 g"},{a:"Leche descremada",b:"200 g"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Mango",b:"300 g"},{a:"Leche descremada",b:"200 g"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Mango",b:"300 g"},{a:"Leche descremada",b:"200 g"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp9",cat:"Helados y postres",n:"Sorbete de limón",
+     kcal:{S:16,M:16,L:16},
+     pasos:["Hidratás la gelatina, la disolvés en agua caliente y sumás el jugo de limón y edulcorante.",
+            "Freezer 4 h raspando con tenedor cada 45 min. Rinde 4 porciones."],
+     ing:{
+       S:[{a:"Agua",b:"400 g"},{a:"Jugo de limón",b:"150 g"},{a:"Gelatina sin sabor en polvo",b:"7 g"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Agua",b:"400 g"},{a:"Jugo de limón",b:"150 g"},{a:"Gelatina sin sabor en polvo",b:"7 g"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Agua",b:"400 g"},{a:"Jugo de limón",b:"150 g"},{a:"Gelatina sin sabor en polvo",b:"7 g"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp10",cat:"Helados y postres",n:"Palitos de durazno y naranja",
+     kcal:{S:36,M:36,L:36},
+     pasos:["Licuás las frutas con el agua.",
+            "Llenás moldes de palito y freezer toda la noche. Rinde 6 porciones."],
+     ing:{
+       S:[{a:"Durazno",b:"300 g"},{a:"Naranja",b:"200 g"},{a:"Agua",b:"100 g"}],
+       M:[{a:"Durazno",b:"300 g"},{a:"Naranja",b:"200 g"},{a:"Agua",b:"100 g"}],
+       L:[{a:"Durazno",b:"300 g"},{a:"Naranja",b:"200 g"},{a:"Agua",b:"100 g"}]}},
+    {id:"hp11",cat:"Helados y postres",n:"Mousse de chocolate proteica",
+     kcal:{S:95,M:95,L:95},
+     pasos:["Hidratás la gelatina en 3 cdas de agua y la disolvés en la leche caliente.",
+            "Mezclás con el yogur, el cacao, la proteína y el edulcorante. Heladera 3 h. Rinde 4 porciones."],
+     ing:{
+       S:[{a:"Yogur griego descremado",b:"300 g"},{a:"Cacao amargo en polvo",b:"15 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Gelatina sin sabor en polvo",b:"5 g"},{a:"Leche descremada",b:"100 g"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Yogur griego descremado",b:"300 g"},{a:"Cacao amargo en polvo",b:"15 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Gelatina sin sabor en polvo",b:"5 g"},{a:"Leche descremada",b:"100 g"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Yogur griego descremado",b:"300 g"},{a:"Cacao amargo en polvo",b:"15 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Gelatina sin sabor en polvo",b:"5 g"},{a:"Leche descremada",b:"100 g"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp12",cat:"Helados y postres",n:"Flan proteico de vainilla",
+     kcal:{S:99,M:99,L:99},
+     pasos:["Licuás la leche, el huevo, la proteína, la esencia de vainilla y el edulcorante.",
+            "Horneás a baño María 45 min a 160 °C. Enfriás en heladera. Rinde 5 porciones."],
+     ing:{
+       S:[{a:"Leche descremada",b:"500 g"},{a:"Huevo",b:"150 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Esencia de vainilla",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Leche descremada",b:"500 g"},{a:"Huevo",b:"150 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Esencia de vainilla",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Leche descremada",b:"500 g"},{a:"Huevo",b:"150 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Esencia de vainilla",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp13",cat:"Helados y postres",n:"Cheesecake en vaso",
+     kcal:{S:139,M:139,L:139},
+     pasos:["Base: avena tostada en el fondo del vaso.",
+            "Crema: procesás ricota, yogur, proteína y gelatina disuelta. Arriba, frutos rojos cocidos 5 min. Rinde 5 porciones."],
+     ing:{
+       S:[{a:"Ricota descremada",b:"300 g"},{a:"Yogur griego descremado",b:"200 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Avena en copos",b:"30 g"},{a:"Frutos rojos congelados",b:"150 g"},{a:"Gelatina sin sabor en polvo",b:"7 g"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Ricota descremada",b:"300 g"},{a:"Yogur griego descremado",b:"200 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Avena en copos",b:"30 g"},{a:"Frutos rojos congelados",b:"150 g"},{a:"Gelatina sin sabor en polvo",b:"7 g"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Ricota descremada",b:"300 g"},{a:"Yogur griego descremado",b:"200 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Avena en copos",b:"30 g"},{a:"Frutos rojos congelados",b:"150 g"},{a:"Gelatina sin sabor en polvo",b:"7 g"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp14",cat:"Helados y postres",n:"Budín proteico de banana",
+     kcal:{S:109,M:109,L:109},
+     pasos:["Procesás la avena hasta obtener harina y mezclás con el resto de los ingredientes.",
+            "Volcás en molde de budín y horneás 40 min a 180 °C. Rinde 10 porciones."],
+     ing:{
+       S:[{a:"Banana",b:"240 g"},{a:"Avena en copos",b:"120 g"},{a:"Proteína en polvo (whey)",b:"60 g"},{a:"Huevo",b:"100 g"},{a:"Clara de huevo",b:"66 g"},{a:"Leche descremada",b:"100 g"},{a:"Polvo de hornear",b:"8 g"},{a:"Canela",b:"a gusto"}],
+       M:[{a:"Banana",b:"240 g"},{a:"Avena en copos",b:"120 g"},{a:"Proteína en polvo (whey)",b:"60 g"},{a:"Huevo",b:"100 g"},{a:"Clara de huevo",b:"66 g"},{a:"Leche descremada",b:"100 g"},{a:"Polvo de hornear",b:"8 g"},{a:"Canela",b:"a gusto"}],
+       L:[{a:"Banana",b:"240 g"},{a:"Avena en copos",b:"120 g"},{a:"Proteína en polvo (whey)",b:"60 g"},{a:"Huevo",b:"100 g"},{a:"Clara de huevo",b:"66 g"},{a:"Leche descremada",b:"100 g"},{a:"Polvo de hornear",b:"8 g"},{a:"Canela",b:"a gusto"}]}},
+    {id:"hp15",cat:"Helados y postres",n:"Brownie proteico",
+     kcal:{S:113,M:113,L:113},
+     pasos:["Mezclás todo y sumás el chocolate picado.",
+            "Molde de 20×20, horneás 20–22 min a 180 °C. Cortás en 9. Rinde 9 porciones."],
+     ing:{
+       S:[{a:"Avena en copos",b:"100 g"},{a:"Proteína en polvo (whey)",b:"60 g"},{a:"Cacao amargo en polvo",b:"30 g"},{a:"Huevo",b:"100 g"},{a:"Yogur griego descremado",b:"150 g"},{a:"Chocolate 70% cacao",b:"20 g"},{a:"Polvo de hornear",b:"5 g"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Avena en copos",b:"100 g"},{a:"Proteína en polvo (whey)",b:"60 g"},{a:"Cacao amargo en polvo",b:"30 g"},{a:"Huevo",b:"100 g"},{a:"Yogur griego descremado",b:"150 g"},{a:"Chocolate 70% cacao",b:"20 g"},{a:"Polvo de hornear",b:"5 g"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Avena en copos",b:"100 g"},{a:"Proteína en polvo (whey)",b:"60 g"},{a:"Cacao amargo en polvo",b:"30 g"},{a:"Huevo",b:"100 g"},{a:"Yogur griego descremado",b:"150 g"},{a:"Chocolate 70% cacao",b:"20 g"},{a:"Polvo de hornear",b:"5 g"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp16",cat:"Helados y postres",n:"Gelatina con yogur y frutillas",
+     kcal:{S:56,M:56,L:56},
+     pasos:["Disolvés la gelatina en agua caliente, sumás edulcorante y dejás enfriar un poco.",
+            "Mezclás con el yogur, sumás las frutillas y heladera 3 h. Rinde 5 porciones."],
+     ing:{
+       S:[{a:"Gelatina sin sabor en polvo",b:"14 g"},{a:"Yogur griego descremado",b:"300 g"},{a:"Frutillas",b:"200 g"},{a:"Agua",b:"300 g"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Gelatina sin sabor en polvo",b:"14 g"},{a:"Yogur griego descremado",b:"300 g"},{a:"Frutillas",b:"200 g"},{a:"Agua",b:"300 g"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Gelatina sin sabor en polvo",b:"14 g"},{a:"Yogur griego descremado",b:"300 g"},{a:"Frutillas",b:"200 g"},{a:"Agua",b:"300 g"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp17",cat:"Helados y postres",n:"Trufas proteicas de cacao",
+     kcal:{S:115,M:115,L:115},
+     pasos:["Mezclás todo hasta formar una masa.",
+            "Hacés 12 bolitas, las pasás por coco rallado y heladera 1 h. Porción = 2 trufas. Rinde 6 porciones."],
+     ing:{
+       S:[{a:"Avena en copos",b:"60 g"},{a:"Proteína en polvo (whey)",b:"40 g"},{a:"Cacao amargo en polvo",b:"15 g"},{a:"Pasta de maní",b:"30 g"},{a:"Leche descremada",b:"60 g"},{a:"Coco rallado (para rebozar)",b:"10 g"}],
+       M:[{a:"Avena en copos",b:"60 g"},{a:"Proteína en polvo (whey)",b:"40 g"},{a:"Cacao amargo en polvo",b:"15 g"},{a:"Pasta de maní",b:"30 g"},{a:"Leche descremada",b:"60 g"},{a:"Coco rallado (para rebozar)",b:"10 g"}],
+       L:[{a:"Avena en copos",b:"60 g"},{a:"Proteína en polvo (whey)",b:"40 g"},{a:"Cacao amargo en polvo",b:"15 g"},{a:"Pasta de maní",b:"30 g"},{a:"Leche descremada",b:"60 g"},{a:"Coco rallado (para rebozar)",b:"10 g"}]}},
+    {id:"hp18",cat:"Helados y postres",n:"Panna cotta de yogur con frutos rojos",
+     kcal:{S:68,M:68,L:68},
+     pasos:["Disolvés la gelatina en la leche caliente y mezclás con el yogur y la esencia de vainilla.",
+            "Moldes individuales, heladera 4 h. Salsa de frutos rojos cocidos. Rinde 5 porciones."],
+     ing:{
+       S:[{a:"Yogur griego descremado",b:"300 g"},{a:"Leche descremada",b:"200 g"},{a:"Gelatina sin sabor en polvo",b:"10 g"},{a:"Frutos rojos congelados",b:"150 g"},{a:"Esencia de vainilla",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Yogur griego descremado",b:"300 g"},{a:"Leche descremada",b:"200 g"},{a:"Gelatina sin sabor en polvo",b:"10 g"},{a:"Frutos rojos congelados",b:"150 g"},{a:"Esencia de vainilla",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Yogur griego descremado",b:"300 g"},{a:"Leche descremada",b:"200 g"},{a:"Gelatina sin sabor en polvo",b:"10 g"},{a:"Frutos rojos congelados",b:"150 g"},{a:"Esencia de vainilla",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp19",cat:"Helados y postres",n:"Copa chocotorta proteica",
+     kcal:{S:163,M:163,L:163},
+     pasos:["Crema: mezclás la ricota, el yogur, la proteína y el edulcorante.",
+            "En vasos: galletitas mojadas en café, crema, galletitas y cacao arriba. Rinde 4 porciones."],
+     ing:{
+       S:[{a:"Ricota descremada",b:"250 g"},{a:"Yogur griego descremado",b:"150 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Galletitas de chocolate (tipo chocolinas)",b:"45 g"},{a:"Café",b:"a gusto"},{a:"Cacao amargo en polvo",b:"5 g"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Ricota descremada",b:"250 g"},{a:"Yogur griego descremado",b:"150 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Galletitas de chocolate (tipo chocolinas)",b:"45 g"},{a:"Café",b:"a gusto"},{a:"Cacao amargo en polvo",b:"5 g"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Ricota descremada",b:"250 g"},{a:"Yogur griego descremado",b:"150 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Galletitas de chocolate (tipo chocolinas)",b:"45 g"},{a:"Café",b:"a gusto"},{a:"Cacao amargo en polvo",b:"5 g"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp20",cat:"Helados y postres",n:"Arroz con leche proteico",
+     kcal:{S:133,M:133,L:133},
+     pasos:["Cociná el arroz en la leche con cáscara de limón y canela, 30 min revolviendo.",
+            "Fuera del fuego sumás la proteína y el edulcorante. Rinde 4 porciones."],
+     ing:{
+       S:[{a:"Arroz blanco",b:"60 g"},{a:"Leche descremada",b:"600 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Canela",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}],
+       M:[{a:"Arroz blanco",b:"60 g"},{a:"Leche descremada",b:"600 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Canela",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}],
+       L:[{a:"Arroz blanco",b:"60 g"},{a:"Leche descremada",b:"600 g"},{a:"Proteína en polvo (whey)",b:"30 g"},{a:"Canela",b:"a gusto"},{a:"Edulcorante",b:"a gusto"}]}},
+    {id:"hp21",cat:"Helados y postres",n:"Manzanas asadas con yogur y nueces",
+     kcal:{S:171,M:171,L:171},
+     pasos:["Horneás las manzanas 30 min a 180 °C con canela.",
+            "Servís con el yogur griego y las nueces picadas. Rinde 2 porciones."],
+     ing:{
+       S:[{a:"Manzana",b:"300 g"},{a:"Yogur griego descremado",b:"200 g"},{a:"Nueces",b:"10 g"},{a:"Canela",b:"a gusto"}],
+       M:[{a:"Manzana",b:"300 g"},{a:"Yogur griego descremado",b:"200 g"},{a:"Nueces",b:"10 g"},{a:"Canela",b:"a gusto"}],
+       L:[{a:"Manzana",b:"300 g"},{a:"Yogur griego descremado",b:"200 g"},{a:"Nueces",b:"10 g"},{a:"Canela",b:"a gusto"}]}},
   ];
 
   /* ---- CATEGORÍAS ---- */
-  const CATS = ["Todas","Desayunos y meriendas","Con pollo","Con carne vacuna","Con cerdo","Con pescado","Vegetarianos","Veganos","Ensaladas completas","Tartas","Empanadas"];
+  const CATS = ["Todas","Desayunos y meriendas","Con pollo","Con carne vacuna","Con cerdo","Con pescado","Vegetarianos","Veganos","Ensaladas completas","Tartas","Empanadas","Salsas y aderezos","Helados y postres"];
   let curCat = "Todas";
   let curSize = "M"; // S / M / L
   let searchQ = "";
@@ -5047,11 +5370,32 @@ if(firstRun && !PENDING){
   const _origShowFn = window.show;
   window.show = function(v){
     if(typeof _origShowFn==="function") _origShowFn(v);
-    if(v==="recetas"){
-      buildRecCats();
-      renderRecs();
-    }
+    if(v==="recetas") initRecetas();
   };
+
+  function initRecetas(){
+    // Si es coach → acceso total
+    if(typeof AMCOACH !== "undefined" && AMCOACH){ buildRecCats(); renderRecs(); return; }
+    // Si tiene acceso habilitado → mostrar
+    const tieneAcceso = (typeof MYCOACH !== "undefined" && MYCOACH && window._recetasOk === true)
+      || (typeof ME !== "undefined" && ME && typeof AMCOACH !== "undefined" && AMCOACH);
+    // Chequear flag guardado en cloud (se actualiza en cloudInit)
+    const ok = window._recetasOk === true;
+    if(ok){ buildRecCats(); renderRecs(); return; }
+    // Sin acceso → mostrar pantalla de candado
+    const list = document.getElementById("recList");
+    const cats = document.getElementById("recCats");
+    const search = document.getElementById("recSearch");
+    if(cats) cats.innerHTML = "";
+    if(search) search.style.display = "none";
+    if(list) list.innerHTML = `
+      <div style="text-align:center;padding:40px 20px 30px">
+        <div style="font-size:3rem">🔒</div>
+        <h3 style="margin:12px 0 6px;font-family:'Fraunces',serif">Recetas 1DZ</h3>
+        <p style="font-size:.9rem;color:var(--muted);max-width:260px;margin:0 auto 18px">Este contenido es parte de la <b>Guía de Platos 1DZ</b>. Comprala para desbloquearlo.</p>
+        <a href="https://metodo-1dz.impultienda.ar" target="_blank" class="btn" style="display:inline-block;text-decoration:none">🛒 Comprar la Guía</a>
+      </div>`;
+  }
 })();
 
 </script>
