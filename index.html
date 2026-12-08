@@ -1992,7 +1992,7 @@ $("btnSettings").onclick=()=>openSettings(false);$("btnGoal2").onclick=()=>openS
 
 
 render();
-if(firstRun)openSettings(true);
+// No abrir settings en primer run: el tour cubre la bienvenida y si hay plan de entrenadora no se pisan los valores
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 
 /* ================= 1dz: Entreno, Hoy, Progreso, Modo entrenadora ================= */
@@ -3079,7 +3079,7 @@ $("cSel").onchange = () => { readCoach(); const n = $("cSel").value;
     // Alumno cloud sin datos locales: crear vacío con su nombre precargado
     CS = blankStudent(); CS.n = n;
     const cs = typeof cloudStus !== "undefined" ? cloudStus.find(x => x.name === n) : null;
-    if(cs && cs.data && cs.data.plan){ try{ CS.p = JSON.parse(JSON.stringify(cs.data.plan)); CS.mod = CS.mod||{}; CS.mod.e = 1; }catch(ex){} }
+    if(cs && cs.data && cs.data.plan){ try{ CS.p = JSON.parse(JSON.stringify(cs.data.plan)); CS.mod = cs.data.plan.mod ? {e:+cs.data.plan.mod.e||1,c:+cs.data.plan.mod.c||1,a:+cs.data.plan.mod.a||0} : {e:1,c:1,a:0}; }catch(ex){} }
   }
   fillCoach(); };
 function renderCAn(){
@@ -3346,7 +3346,7 @@ function renderCloud(){
     el.innerHTML = `<h3 style="font-size:1rem">☁️ Mi cuenta</h3><p style="font-size:.85rem;margin-top:4px">${esc(ME.email||"")}</p><p style="font-size:.78rem;color:var(--muted)" id="cloudSt"></p>`
       + (AMCOACH ? `<p style="font-size:.85rem;margin-top:8px">👩‍🏫 <b>Cuenta de entrenadora.</b> Generá un código único para cada alumno desde el modo entrenadora.</p>` : "")
       + (MYCOACH ? `<div style="margin-top:10px;font-size:.88rem">Tu entrenadora: <b>${esc(MYCOACH.name)}</b></div><div class="grid2" style="margin-top:8px"><button class="btn" id="goChatMe">💬 Chat${un?` (${un})`:""}</button><button class="btn sec" id="unlinkMe">Desvincular</button></div>`
-        : (!AMCOACH ? `<div style="margin-top:10px;font-size:.85rem">¿Entrenás con 1dz? Escribí el código que te dio tu entrenadora:</div><div class="grid2" style="margin-top:6px"><input id="codeIn" placeholder="Ej: 1DZ-7K4QM" style="padding:11px;border:1px solid var(--line);border-radius:12px;text-transform:uppercase"><button class="btn" id="linkMe">Vincular</button></div>` : ""))
+        : `<div style="margin-top:10px;font-size:.85rem">¿Entrenás con 1dz? Escribí el código que te dio tu entrenadora:</div><div class="grid2" style="margin-top:6px"><input id="codeIn" placeholder="Ej: 1DZ-7K4QM" style="padding:11px;border:1px solid var(--line);border-radius:12px;text-transform:uppercase"><button class="btn" id="linkMe">Vincular</button></div>`)
       + `<button class="ghost" id="logout" style="color:var(--muted);margin-top:10px">Cerrar sesión</button>`;
     renderCloudStatus();
   }
@@ -3439,11 +3439,12 @@ async function renderCoachCloud(){
     + (inv.length ? `<p style="font-size:.78rem;color:var(--muted);margin-top:8px">Códigos sin usar:</p>` + inv.map(i => `<div style="display:flex;justify-content:space-between;align-items:center;font-size:.85rem;padding:4px 0"><span><b style="font-family:monospace">${esc(i.code)}</b>${i.label?" · "+esc(i.label):""}</span><button class="xbtn" data-invdel="${esc(i.code)}" aria-label="Borrar código">✕</button></div>`).join("") : "")
     + `<p style="font-size:.78rem;color:var(--muted);margin:10px 0 2px">Cada código sirve para <b>un solo alumno</b> y una sola vez.</p>`
     + (cloudStus.length ? cloudStus.map(s => { const last = s.data && s.data.last ? s.data.last : (s.updated_at ? Date.parse(s.updated_at) : 0), dd = last ? (Date.now()-last)/864e5 : 99, un = UNREAD[s.user_id]||0;
-        return `<div class="hist"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><b>${esc(s.name||"Alumno")}</b><br><small style="color:${dd>3?"#b8590a":"var(--muted)"}">${last?(dd>3?"⚠️ ":"")+"Última actividad: "+ago(last):"Sin actividad todavía"}</small></span><span style="display:flex;gap:6px"><button class="btn sec" data-stu="${s.user_id}" style="padding:7px 10px">Ver</button><button class="btn" data-chs="${s.user_id}" style="padding:7px 10px">💬${un?" "+un:""}</button></span></div></div>`; }).join("")
+        return `<div class="hist"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><span><b>${esc(s.name||"Alumno")}</b><br><small style="color:${dd>3?"#b8590a":"var(--muted)"}">${last?(dd>3?"⚠️ ":"")+"Última actividad: "+ago(last):"Sin actividad todavía"}</small></span><span style="display:flex;gap:6px"><button class="btn sec" data-stu="${s.user_id}" style="padding:7px 10px">Ver</button><button class="btn" data-chs="${s.user_id}" style="padding:7px 10px">💬${un?" "+un:""}</button><button class="btn" data-newinv="${s.user_id}" data-newinvname="${esc(s.name||"")}" style="padding:7px 10px;background:var(--warm)">🔑</button></span></div></div>`; }).join("")
       : `<p style="font-size:.85rem;color:var(--muted);margin-top:6px">Todavía no hay alumnos vinculados. Generá un código y mandáselo: en la app van a <b>Progreso → Mi cuenta</b>, crean su cuenta y lo escriben.</p>`)
     + `<div style="margin-top:12px;font-size:.85rem">☁️ <b>Enviar el plan de arriba a un alumno de la nube</b></div><div class="grid2" style="margin-top:6px"><select id="cSendTo" style="padding:10px;border:1px solid var(--line);border-radius:12px">${cloudStus.map(s=>`<option value="${s.user_id}">${esc(s.name||"Alumno")}</option>`).join("")}</select><button class="btn" id="cSendCloud"${cloudStus.length?"":" disabled"}>Enviar plan</button></div>`;
   el.querySelectorAll("[data-stu]").forEach(b => b.onclick = () => openStu(b.dataset.stu));
   el.querySelectorAll("[data-chs]").forEach(b => b.onclick = () => { const s = cloudStus.find(x => x.user_id === b.dataset.chs); openChat(ME.id, b.dataset.chs, "💬 " + ((s&&s.name)||"Alumno")); });
+  el.querySelectorAll("[data-newinv]").forEach(b => b.onclick = () => newInviteForStu(b.dataset.newinv, b.dataset.newinvname));
   const sc = $("cSendCloud"); if(sc) sc.onclick = sendPlanCloud;
   $("invNew").onclick = newInvite;
   el.querySelectorAll("[data-invdel]").forEach(b => b.onclick = async () => { if(!confirm("¿Borrar este código? Ya no se va a poder usar.")) return; await sb.from("invites").delete().eq("code", b.dataset.invdel).eq("coach_id", ME.id); renderCoachCloud(); });
@@ -3463,6 +3464,38 @@ async function newInvite(){
   await renderCoachCloud();
   $("invOut").innerHTML = `<div class="linkbox" style="margin-top:8px;font-size:1.1rem;text-align:center;font-family:monospace"><b>${esc(code)}</b></div><div class="grid2" style="margin-top:6px"><button class="btn sec" id="invCopy">Copiar código</button><a class="btn" style="text-decoration:none;background:#1a8a4a" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
   $("invCopy").onclick = async () => { try{ await navigator.clipboard.writeText(code); toast("Código copiado"); }catch(e){ toast(code); } };
+}
+async function newInviteForStu(userId, name){
+  // Busca el plan guardado de este alumno en S.coach.students
+  const stuName = name || "";
+  let pay = null;
+  if(S.coach && S.coach.students){
+    // Buscar por nombre exacto o aproximado
+    const key = Object.keys(S.coach.students).find(k => k === stuName || k.toLowerCase() === stuName.toLowerCase());
+    if(key){
+      const stu = S.coach.students[key];
+      const hasPlan = stu && stu.mod && stu.mod.e && stu.p && stu.p.days && stu.p.days.some(d => d.it && d.it.length);
+      if(hasPlan) pay = {v:1, n:stu.n||stuName, msg:stu.msg||"", mod:stu.mod, k:stu.k||0, mp:stu.mp||0, mc:stu.mc||0, mg:stu.mg||0, p:stu.p, an:stu.mod.a?(stu.an||[]):[], nx:stu.mod.a?(stu.nx||""):"", nxt:stu.mod.a?(stu.nxt||""):""};
+    }
+  }
+  if(!pay){
+    toast("No hay plan guardado para este alumno. Cargalo abajo primero.");
+    return;
+  }
+  let code, error;
+  for(let t = 0; t < 4; t++){ code = rndCode(); ({ error } = await sb.from("invites").insert({code, coach_id:ME.id, label: stuName || null, payload: pay})); if(!error) break; }
+  if(error){ toast("No se pudo generar el código"); return; }
+  const link = location.origin + location.pathname;
+  const txt = `Hola${stuName?" "+stuName:""}! 💪 Tu plan de 1dz está listo:\n1) Abrí la app: ${link}\n2) Andá a Progreso → ☁️ Mi cuenta y creá tu cuenta\n3) Escribí este código: ${code}\n(Es personal y sirve una sola vez)`;
+  await renderCoachCloud();
+  // Mostrar el código generado
+  const invOut = $("invOut");
+  if(invOut){
+    invOut.innerHTML = `<div style="margin-top:8px;padding:10px;background:var(--warm-soft);border-radius:12px;text-align:center"><small style="color:var(--muted)">Código para ${esc(stuName)}</small><div style="font-family:monospace;font-size:1.2rem;font-weight:700;margin:4px 0">${esc(code)}</div></div><div class="grid2" style="margin-top:6px"><button class="btn sec" id="invCopy2">Copiar código</button><a class="btn" style="text-decoration:none;background:#1a8a4a" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">Enviar por WhatsApp</a></div>`;
+    $("invCopy2").onclick = async () => { try{ await navigator.clipboard.writeText(code); toast("Código copiado"); }catch(e){ toast(code); } };
+    invOut.scrollIntoView({behavior:"smooth", block:"nearest"});
+  }
+  toast("Código generado para " + (stuName || "el alumno"));
 }
 async function sendPlanCloud(){
   readCoach();
@@ -3520,7 +3553,7 @@ function openStu(id){
     } else {
       CS = blankStudent(); CS.n = name;
       // Si tiene plan cloud, precargarlo
-      if(d.plan){ try{ CS.p = JSON.parse(JSON.stringify(d.plan)); CS.mod = CS.mod || {}; CS.mod.e = 1; }catch(ex){} }
+      if(d.plan){ try{ CS.p = JSON.parse(JSON.stringify(d.plan)); CS.mod = d.plan.mod ? {e:+d.plan.mod.e||1,c:+d.plan.mod.c||1,a:+d.plan.mod.a||0} : {e:1,c:1,a:0}; }catch(ex){} }
     }
     fillCoach(); $("ovCoach").classList.add("open"); renderCoachCloud();
   };
