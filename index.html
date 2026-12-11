@@ -2122,7 +2122,7 @@ function suggest(it, dl){
 /* ---------- run helpers ---------- */
 const isRun = d => d && (d.t === "run" || d.t === "walk");
 const isWalk = d => d && d.t === "walk";
-const APP_VER = "v68";
+const APP_VER = "v69";
 const fmtT = sec => { sec = Math.round(sec||0); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); };
 const pace = r => r && r.km > 0 && r.sec > 0 ? fmtT(r.sec / r.km) + "/km" : "";
 const runTxt = r => [r.km ? fmtN(r.km)+" km" : "", r.sec ? "en "+fmtT(r.sec) : "", pace(r) ? "("+pace(r)+")" : "", r.rpe ? "· RPE "+r.rpe : "", r.fc ? "· FC "+r.fc : ""].filter(Boolean).join(" ");
@@ -3017,6 +3017,8 @@ window.addEventListener("hashchange", () => { if(!checkHash() && location.hash==
 
 /* ---------- MODO ENTRENADORA ---------- */
 let CS = null, pickCb = null, pkG = "all";
+function planFromCloud(d){ const pf = d && (d.planFull || d.plan); return (pf && Array.isArray(pf.days)) ? JSON.parse(JSON.stringify(pf)) : null; }
+function modFromCloud(d){ const m = d && d.mod; return m ? {e: m.e==null?1:+m.e, c: m.c==null?1:+m.c, a: m.a==null?0:+m.a} : null; }
 const blankStudent = () => ({n:"", msg:"", mod:{e:1,c:1,a:0}, k:"", p:{name:"Mesociclo 1", start:todayK(), weeks:8, dl:[4,8], dm:"auto", dn:"", rir:0, days:[{n:"Día A", it:[]}]}, an:[], nx:"", nxt:""});
 let taps = 0, tapT = null;
 $("logo").addEventListener("click", () => { taps++; clearTimeout(tapT); tapT = setTimeout(() => taps = 0, 1500); if(taps >= 5){ taps = 0; openCoach(); } });
@@ -3058,6 +3060,8 @@ function ctaCard(){
     ${S.plan?`<a class="btn sec wide" href="https://wa.me/5491127520419?text=${encodeURIComponent(rev)}" target="_blank" rel="noopener" style="margin-top:8px">Mandarle mi rutina para que la revise</a>`:""}</div>`;
 }
 function fillCoach(){
+  if(!CS.p || !Array.isArray(CS.p.days)){ const b = blankStudent().p; CS.p = Object.assign(b, CS.p ? {name:CS.p.name||b.name, start:CS.p.start||b.start, weeks:CS.p.weeks||b.weeks} : {}); }
+  CS.p.days.forEach(d => { if(!Array.isArray(d.it)) d.it = []; });
   const names = Object.keys(S.coach.students).sort();
   // Incluir alumnos cloud que no estén ya guardados localmente
   const cloudNames = (typeof cloudStus !== "undefined" ? cloudStus : [])
@@ -3125,7 +3129,7 @@ $("cSel").onchange = () => { readCoach(); const n = $("cSel").value;
     // Alumno cloud sin datos locales: crear vacío con su nombre precargado
     CS = blankStudent(); CS.n = n;
     const cs = typeof cloudStus !== "undefined" ? cloudStus.find(x => x.name === n) : null;
-    if(cs && cs.data && cs.data.plan){ try{ CS.p = JSON.parse(JSON.stringify(cs.data.plan)); CS.mod = cs.data.plan.mod ? {e:+cs.data.plan.mod.e||1,c:+cs.data.plan.mod.c||1,a:+cs.data.plan.mod.a||0} : {e:1,c:1,a:0}; }catch(ex){} }
+    const pc = cs && cs.data ? planFromCloud(cs.data) : null; if(pc){ CS.p = pc; const mc = modFromCloud(cs.data); if(mc) CS.mod = mc; }
   }
   fillCoach(); };
 function renderCAn(){
@@ -3267,6 +3271,7 @@ function sharedSummary(){
   const o = {
     name: P.name || "", mod: S.mod, goal: P.goal || 2000, mp: P.mp||"", mc: P.mc||"", mg: P.mg||"", wg: P.wg||2000,
     plan: S.plan ? {name:S.plan.name, start:S.plan.start, weeks:S.plan.weeks, own:S.plan.own?1:0, days:S.plan.days.length} : null,
+    planFull: S.plan ? JSON.parse(JSON.stringify(S.plan)) : null,
     week: S.plan ? planWeek() : 0,
     train: S.train.filter(t => t.date >= D30[0]),
     food: D30.map(k => { const L = S.log[k]||[]; if(!L.length) return null; const t = sum(L); return {d:k, k:Math.round(t.k), p:Math.round(t.p), c:Math.round(t.c), g:Math.round(t.g), n:L.length}; }).filter(Boolean),
@@ -3627,8 +3632,8 @@ function openStu(id){
     } else {
       CS = blankStudent(); CS.n = name;
     }
-    // Siempre priorizar el plan de la nube (puede tener días Run que el local no tiene)
-    if(d.plan){ try{ CS.p = JSON.parse(JSON.stringify(d.plan)); CS.mod = d.plan.mod ? {e:+d.plan.mod.e||1,c:+d.plan.mod.c||1,a:+d.plan.mod.a||0} : {e:1,c:1,a:0}; }catch(ex){} }
+    // Si la alumna compartió su plan completo, usar ese; si no, se queda el que tengas guardado (o uno en blanco)
+    const pc = planFromCloud(d); if(pc){ CS.p = pc; const mc = modFromCloud(d); if(mc) CS.mod = mc; }
     fillCoach(); $("ovCoach").classList.add("open"); renderCoachCloud();
   };
   $("stuUnlink").onclick = async () => { if(!confirm(`¿Desvincular a ${s.name}? Ya no vas a ver su progreso.`)) return; await sb.from("links").delete().eq("coach_id", ME.id).eq("student_id", id); $("ovStu").classList.remove("open"); renderCoachCloud(); toast("Alumno desvinculado"); };
