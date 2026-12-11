@@ -2065,7 +2065,7 @@ function show(v, fromPop){
   VIEW = v;
   document.querySelectorAll(".view").forEach(x => x.hidden = x.id !== "v-"+v);
   document.querySelectorAll(".nav button").forEach(b => b.classList.toggle("on", b.dataset.v === v));
-  if(v==="hoy") renderHoy(); if(v==="entreno") renderEnt(); if(v==="progreso") renderProg(); if(v==="habitos") renderHab(); if(v==="comidas") render();
+  if(v==="hoy") renderHoy(); if(v==="entreno"){ entDay = null; renderEnt(); } if(v==="progreso") renderProg(); if(v==="habitos"){ habDay = null; renderHab(); } if(v==="comidas") render();
   window.scrollTo(0,0);
 }
 try{ history.replaceState({v:"hoy"}, ""); }catch(e){}
@@ -2091,9 +2091,9 @@ function openFicha(id){
 }
 
 /* ---------- plan helpers ---------- */
-function planWeek(){
+function planWeek(k){
   const p = S.plan; if(!p) return 0;
-  const s = new Date(p.start+"T12:00"), t = new Date(); t.setHours(12,0,0,0);
+  const s = new Date(p.start+"T12:00"), t = k ? new Date(k+"T12:00") : new Date(); t.setHours(12,0,0,0);
   const w = Math.floor((t - s) / (7*864e5)) + 1;
   return Math.max(0, Math.min(p.weeks, w));
 }
@@ -2122,12 +2122,14 @@ function suggest(it, dl){
 /* ---------- run helpers ---------- */
 const isRun = d => d && (d.t === "run" || d.t === "walk");
 const isWalk = d => d && d.t === "walk";
-const APP_VER = "v69";
+const APP_VER = "v70";
 const fmtT = sec => { sec = Math.round(sec||0); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); };
 const pace = r => r && r.km > 0 && r.sec > 0 ? fmtT(r.sec / r.km) + "/km" : "";
 const runTxt = r => [r.km ? fmtN(r.km)+" km" : "", r.sec ? "en "+fmtT(r.sec) : "", pace(r) ? "("+pace(r)+")" : "", r.rpe ? "· RPE "+r.rpe : "", r.fc ? "· FC "+r.fc : ""].filter(Boolean).join(" ");
 
 /* ---------- ENTRENO ---------- */
+let entDay = null;                                   // fecha del entrenamiento que se está cargando (null = hoy)
+const entK = () => entDay || todayK();
 let entTab = "rut", selDay = null, wodAnyway = false, libG = "all";
 // --- Variante para socios con plan de coach ---
 function openAltVar(){
@@ -2349,14 +2351,14 @@ function renderEnt(){
   const ctaNegroPlan = `<div class="card cta" style="margin-top:8px"><h3>¿Querés un plan a tu medida?</h3><p>Entrenamiento, nutrición y acompañamiento personalizado con 1dz.</p><div class="cta-btns"><a class="wa" href="https://wa.me/5491127520419?text=Hola%201dz%2C%20vengo%20de%20la%20app%20y%20quiero%20info%20sobre%20los%20planes" target="_blank" rel="noopener">WhatsApp<small>11 2752-0419</small></a><a class="ig" href="https://instagram.com/1diaalavez9" target="_blank" rel="noopener">Instagram<small>@1diaalavez9</small></a></div></div>`;
   if(!p){ $("entRut").innerHTML = `<div class="card empty2"><b style="font-size:1.05rem">Todavía no tenés una rutina</b><br><br>Armala vos con los ejercicios de la biblioteca y registrá cada entrenamiento.<br><br><button class="btn wide" id="goSelf">✏️ Armar mi rutina</button><button class="btn sec wide" id="goLib" style="margin-top:8px">Ver la biblioteca de ejercicios</button><p style="font-size:.8rem;color:var(--muted);margin-top:12px">¿Entrenás con 1dz? Tu entrenadora te manda tu plan por link de WhatsApp: abrilo y se carga solo.</p></div>` + ctaCard() + ctaNegroPlan;
     $("goLib").onclick = () => document.querySelector('#segEnt [data-v="lib"]').click(); $("goSelf").onclick = openSelf; return; }
-  const w = planWeek();
-  if((selDay===null || selDay>=p.days.length) && S.draft && S.draft.date===todayK() && S.draft.di < p.days.length) selDay = S.draft.di;
+  const w = planWeek(entK());
+  if((selDay===null || selDay>=p.days.length) && S.draft && S.draft.date===entK() && S.draft.di < p.days.length) selDay = S.draft.di;
   if(selDay===null || selDay>=p.days.length) selDay = nextDay();
   S.drafts = S.drafts || {};
-  if(!S.draft || S.draft.di!==selDay || S.draft.date!==todayK()){
-    if(S.draft && S.draft.date===todayK() && S.draft.edit==null) S.drafts[S.draft.di] = S.draft;
+  if(!S.draft || S.draft.di!==selDay || (S.draft.edit==null && S.draft.date!==entK())){
+    if(S.draft && S.draft.edit==null) S.drafts[S.draft.di] = S.draft;
     const kept = S.drafts[selDay];
-    S.draft = kept && kept.date===todayK() ? kept : {di:selDay, date:todayK(), rows:{}};
+    S.draft = kept && kept.date===entK() ? kept : {di:selDay, date:entK(), rows:{}};
   }
   S.draft.skip = S.draft.skip || {};
   const dl = isDl(w), d = p.days[selDay];
@@ -2368,6 +2370,8 @@ function renderEnt(){
   if(S.draft.edit != null && S.train[S.draft.edit]) h += `<div class="banner dl">✏️ <b>Editando el entrenamiento del ${dLabel(S.train[S.draft.edit].date)}.</b> Corregí lo que necesites y tocá "Guardar cambios".<br><button class="ghost" id="edCancel" style="width:auto;padding:4px 0">Cancelar edición</button></div>`;
   if(S.per && S.per.on && !S.per.horm && S.per.list.length){ const x = phaseAt(todayK()); if(x && !x.late && (x.ph==="men" || x.ph==="lut")) h += `<div class="banner" style="background:#fbeff5;color:#7a2350;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:.85rem">${PH[x.ph].ic} Estás en tu fase ${PH[x.ph].n.toLowerCase()}. Si hoy rendís menos o te cuesta más, es normal y no es un retroceso: ajustá la carga si lo necesitás.</div>`; }
   if(dl) h += `<div class="banner dl">🔵 <b>Semana de descarga:</b> ${isRun(d)?"en el run bajá el volumen y hacelo a ritmo cómodo.":"hacé una serie menos en cada ejercicio, con los pesos que ya alcanzaste."}${p.dn?"<br>"+esc(p.dn):""}</div>`;
+  if(S.draft.edit==null){ const ek = entK(), eh = ek === todayK();
+    h += `<div class="card" style="padding:10px"><div style="display:flex;align-items:center;gap:8px;justify-content:center"><button class="ghost" data-ed="-1" aria-label="Día anterior" style="width:auto;margin:0;padding:8px 14px">‹</button><div style="text-align:center;min-width:140px"><b>${eh?"Hoy":dLabel(ek)}</b><br><input type="date" id="entDate" value="${ek}" style="font-size:.8rem;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></div><button class="ghost" data-ed="1" aria-label="Día siguiente" style="width:auto;margin:0;padding:8px 14px">›</button></div>${eh?"":`<button class="ghost" data-ed="0" style="margin:8px 0 0;font-size:.85rem">Volver a hoy</button>`}<p style="font-size:.74rem;color:var(--muted);text-align:center;margin-top:6px">¿Entrenaste otro día? Elegí la fecha para cargarlo ahí, o dejá un día futuro armado.</p></div>`; }
   if(S.draft.edit==null) h += `<div class="chips2">${p.days.map((x,i)=>`<button class="chip${i===selDay?" on":""}" data-day="${i}">${esc(x.n)}</button>`).join("")}</div>`;
   if(isRun(d)){
     const r = S.draft.run || (S.draft.run = {km:"", m:"", s:"", rpe:"", fc:""});
@@ -2404,7 +2408,9 @@ if(!p.own) h += `<div class="card" style="border:2px dashed var(--line)"><p styl
   $("entRut").innerHTML = h;
   save();
 }
+$("entRut").addEventListener("change", e => { if(e.target.id === "entDate" && e.target.value){ entDay = e.target.value === todayK() ? null : e.target.value; renderEnt(); } });
 $("entRut").addEventListener("click", e => {
+  const edb = e.target.closest("[data-ed]"); if(edb){ const v = +edb.dataset.ed; if(!v) entDay = null; else { const d = new Date(entK()+"T12:00"); d.setDate(d.getDate()+v); entDay = d.toISOString().slice(0,10); if(entDay === todayK()) entDay = null; } renderEnt(); return; }
   const c = e.target.closest("[data-day]"); if(c){ selDay = +c.dataset.day; renderEnt(); return; }
   const sk = e.target.closest("[data-skip]"); if(sk){ const xi = +sk.dataset.skip; if(S.draft.skip[xi]) delete S.draft.skip[xi]; else S.draft.skip[xi] = 1; save(); renderEnt(); return; }
   const ok = e.target.closest("[data-ok]");
@@ -2643,7 +2649,7 @@ function startEdit(i){
   selDay = di; save(); renderEnt(); window.scrollTo(0,0);
 }
 function saveSession(){
-  const p = S.plan, d = p.days[S.draft.di], w = planWeek();
+  const p = S.plan, d = p.days[S.draft.di], w = planWeek(S.draft.date || todayK());
   const filled = r => String(r.r??"").trim()!=="" || r.ok;
   const all = d.it.map((it, xi) => ({x: it.x, sets: S.draft.skip && S.draft.skip[xi] ? [] : (S.draft.rows[xi]||[]).filter(filled).map(r => ({kg: r.kg===""?0:+r.kg||0, r: String(r.r??"").trim()!=="" ? (+r.r||0) : (+it.r2||0), rir: r.rir===""||r.rir==null?undefined:+r.rir}))}));
   const items = all.filter(i => i.sets.length);
@@ -2654,7 +2660,7 @@ function saveSession(){
     if(!run.km && !run.sec){ toast("Cargá la distancia o el tiempo"); return; } }
   else if(!items.length){ toast("Cargá al menos las repeticiones de una serie"); return; }
   const ed = S.draft.edit != null ? S.train[S.draft.edit] : null;
-  const rec = ed ? {...ed, di: S.draft.di, dn: d.n, items, c: S.draft.c||""} : {date: todayK(), plan: p.name, w, dl: isDl(w)?1:0, di: S.draft.di, dn: d.n, items, c: S.draft.c||""};
+  const rec = ed ? {...ed, di: S.draft.di, dn: d.n, items, c: S.draft.c||""} : {date: S.draft.date || todayK(), plan: p.name, w, dl: isDl(w)?1:0, di: S.draft.di, dn: d.n, items, c: S.draft.c||""};
   delete rec.run; if(run) rec.run = run;
   if(ed) S.train[S.draft.edit] = rec; else S.train.push(rec);
   if(S.drafts) delete S.drafts[S.draft.di]; S.draft = null; selDay = null; save(); stopTimer(); renderEnt();
@@ -2719,16 +2725,19 @@ $("libQ").addEventListener("input", renderLib);
 /* ---------- agua, sueño, período ---------- */
 const WG = () => +S.profile.wg || 2000;
 const waterOf = k => +(S.water[k]||0);
-function waterCard(){
-  const k = todayK(), ml = waterOf(k), g = WG(), n = Math.round(g/250), f = Math.round(ml/250);
-  return `<div class="card"><div class="kv"><h3>💧 Agua</h3><small>${fmtN(Math.round(ml/100)/10)} / ${fmtN(g/1000)} L</small></div>
+let habDay = null;                                   // día que se está viendo en Hábitos (null = hoy)
+const habK = () => habDay || todayK();
+const dayTag = k => k === todayK() ? "" : " · " + dLabel(k);
+function waterCard(k = todayK()){
+  const ml = waterOf(k), g = WG(), n = Math.round(g/250), f = Math.round(ml/250);
+  return `<div class="card"><div class="kv"><h3>💧 Agua${dayTag(k)}</h3><small>${fmtN(Math.round(ml/100)/10)} / ${fmtN(g/1000)} L</small></div>
     <div class="glasses">${Array.from({length:Math.max(n,f)},(_,i)=>`<span class="${i<f?"f":""}">💧</span>`).join("")}</div>
     <div class="wq"><button data-wa="-250" aria-label="Quitar un vaso">−</button><button class="wplus" data-wa="250">+ 1 vaso (250 ml)</button><button data-wa="500" aria-label="Sumar 500 ml" style="font-size:.8rem">+500</button></div>
     <button class="ghost" id="wgEdit" style="font-size:.8rem;margin-top:4px">Cambiar mi objetivo de agua</button></div>`;
 }
-function sleepCard(){
-  const k = todayK(), z = S.sleep[k] || {};
-  return `<div class="card"><div class="kv"><h3>😴 Sueño de anoche</h3><small>${z.h?fmtN(z.h)+" h":"sin cargar"}</small></div>
+function sleepCard(k = todayK()){
+  const z = S.sleep[k] || {};
+  return `<div class="card"><div class="kv"><h3>😴 ${k===todayK()?"Sueño de anoche":"Sueño"+dayTag(k)}</h3><small>${z.h?fmtN(z.h)+" h":"sin cargar"}</small></div>
     <div class="wq"><button data-sl="-0.5" aria-label="Menos media hora">−</button><div style="flex:1;text-align:center"><b style="font-size:1.4rem">${z.h?fmtN(z.h):"–"}</b> <span style="color:var(--muted)">horas</span></div><button data-sl="0.5" aria-label="Más media hora">+</button></div>
     <div class="qchips">${[["1","😫 Mal"],["2","😐 Regular"],["3","😊 Bien"]].map(([v,l])=>`<button data-sq="${v}" class="${String(z.q)===v?"on":""}">${l}</button>`).join("")}</div></div>`;
 }
@@ -2736,7 +2745,7 @@ const SY = [["col","Cólicos"],["can","Cansancio"],["hin","Hinchazón"],["ani","
 function perActive(){ const l = S.per.list; const x = l[l.length-1]; return x && !x.e ? x : null; }
 function perCard(){
   if(!S.per.on) return "";
-  const k = todayK(), a = perActive(), sy = S.per.sy[k] || [];
+  const k = todayK(), a = perActive(), kd = habK(), sy = S.per.sy[kd] || [];
   const day = a ? Math.round((new Date(k+"T12:00") - new Date(a.s+"T12:00"))/864e5) + 1 : 0;
   // campo de fecha: por defecto hoy, pero se puede cambiar
   const dateInput = `<div style="margin-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
@@ -2752,12 +2761,13 @@ function perCard(){
       </div>
       <button class="btn sec wide" id="perEnd" style="margin-top:8px">Registrar fin</button>`
          : `<p style="font-size:.85rem;color:var(--muted);margin-top:6px">${perNextTxt()}</p>${dateInput}`)
-    + `<div style="font-size:.8rem;color:var(--muted);margin-top:10px">¿Cómo te sentís hoy? (opcional)</div><div class="qchips per">${SY.map(([c,l])=>`<button data-sy="${c}" class="${sy.includes(c)?"on":""}">${l}</button>`).join("")}</div></div>`;
+    + `<div style="font-size:.8rem;color:var(--muted);margin-top:10px">¿Cómo te sentís${kd===k?" hoy":" el "+dLabel(kd)}? (opcional)</div><div class="qchips per">${SY.map(([c,l])=>`<button data-sy="${c}" class="${sy.includes(c)?"on":""}">${l}</button>`).join("")}</div></div>`;
 }
 function perCycle(){ const st = S.per.list.map(x=>x.s).sort(); if(st.length<2) return 0; const d = []; for(let i=1;i<st.length;i++) d.push((new Date(st[i]+"T12:00")-new Date(st[i-1]+"T12:00"))/864e5); const r = d.slice(-6).filter(x=>x>=15&&x<=60); return r.length ? Math.round(r.reduce((a,b)=>a+b,0)/r.length) : 0; }
 function perNextTxt(){ const c = perCycle(), l = S.per.list; if(!c || !l.length) return "Tocá el botón el día que te venga, así queda registrado."; const nx = new Date(l[l.length-1].s+"T12:00"); nx.setDate(nx.getDate()+c); const dd = Math.round((nx - new Date(todayK()+"T12:00"))/864e5); return `Ciclo promedio: ${c} días · próximo estimado ${dLabel(nx.toISOString().slice(0,10))}${dd>=0?" (en "+dd+" días)":""}`; }
-function wellClick(e){
-  const t = e.target, k = todayK();
+function wellClick(e, kk){
+  const t = e.target, k = kk || habK();
+  const hd = t.closest("[data-hd]"); if(hd){ const v = +hd.dataset.hd; if(!v) habDay = null; else { const d = new Date(habK()+"T12:00"); d.setDate(d.getDate()+v); habDay = d.toISOString().slice(0,10); if(habDay === todayK()) habDay = null; } rerenderWell(); return true; }
   const wa = t.closest("[data-wa]"); if(wa){ S.water[k] = Math.max(0, waterOf(k) + (+wa.dataset.wa)); save(); rerenderWell(); return true; }
   const sl = t.closest("[data-sl]"); if(sl){ const z = S.sleep[k] = S.sleep[k] || {}; z.h = Math.max(0, Math.min(16, (z.h || 7) + (z.h ? +sl.dataset.sl : 0))); save(); rerenderWell(); return true; }
   const sq = t.closest("[data-sq]"); if(sq){ const z = S.sleep[k] = S.sleep[k] || {}; z.q = z.q==sq.dataset.sq ? 0 : +sq.dataset.sq; if(!z.h) z.h = 7; save(); rerenderWell(); return true; }
@@ -2819,10 +2829,10 @@ function phaseAt(k){
   const ph = day <= menEnd ? "men" : day < ov - 1 ? "fol" : day <= ov + 1 ? "ovu" : "lut";
   return {ph, day, L};
 }
-function moodCard(){
-  const z = S.mood[todayK()] || {};
+function moodCard(k = todayK()){
+  const z = S.mood[k] || {};
   const row = (key, label, opts) => `<div style="font-size:.8rem;color:var(--muted);margin-top:10px">${label}</div><div class="qchips">${opts.map(([v,l])=>`<button data-md="${key}:${v}" class="${String(z[key])===v?"on":""}">${l}</button>`).join("")}</div>`;
-  return `<div class="card"><div class="kv"><h3>⚡ Energía y ánimo de hoy</h3><small>${z.e||z.a?"registrado":"sin cargar"}</small></div>`
+  return `<div class="card"><div class="kv"><h3>⚡ Energía y ánimo ${k===todayK()?"de hoy":dayTag(k).slice(3)}</h3><small>${z.e||z.a?"registrado":"sin cargar"}</small></div>`
     + row("e","Energía",[["1","😫 Muy baja"],["2","😐 Baja"],["3","🙂 Buena"],["4","💪 Alta"]])
     + row("a","Ánimo",[["1","😢 Bajo"],["2","😐 Regular"],["3","🙂 Bien"],["4","😄 Muy bien"]]) + `</div>`;
 }
@@ -2840,9 +2850,14 @@ function patternTxt(){
   if(n < 10 || av.length < 2) return `<p style="font-size:.8rem;margin-top:8px">📊 Registrando tu energía todos los días, en un par de ciclos la app te muestra tu propio patrón.</p>`;
   return `<p style="font-size:.85rem;margin-top:8px">📊 <b>Tu patrón:</b> tu energía suele ser más alta en la fase ${PH[av[0][0]].n.toLowerCase()} y más baja en la ${PH[av[av.length-1][0]].n.toLowerCase()}.</p>`;
 }
+function habDayBar(){
+  const k = habK(), hoy = k === todayK();
+  return `<div class="card" style="padding:10px"><div style="display:flex;align-items:center;gap:8px;justify-content:center"><button class="ghost" data-hd="-1" aria-label="Día anterior" style="width:auto;margin:0;padding:8px 14px">‹</button><div style="text-align:center;min-width:140px"><b>${hoy?"Hoy":dLabel(k)}</b><br><input type="date" id="habDate" value="${k}" style="font-size:.8rem;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)"></div><button class="ghost" data-hd="1" aria-label="Día siguiente" style="width:auto;margin:0;padding:8px 14px">›</button></div>${hoy?"":`<button class="ghost" data-hd="0" style="margin:8px 0 0;font-size:.85rem">Volver a hoy</button>`}<p style="font-size:.74rem;color:var(--muted);text-align:center;margin-top:6px">Podés cargar días anteriores o dejar días futuros ya cargados.</p></div>`;
+}
 function rerenderWell(){ if(VIEW==="habitos") renderHab(); }
 function renderHab(){
-  $("habCards").innerHTML = `<p style="font-size:.85rem;color:var(--muted);margin:-4px 0 12px">Registrá cómo te cuidás día a día: agua, descanso${S.per.on?" y tu ciclo":""}.</p>` + waterCard() + sleepCard() + moodCard() + (S.per.on ? phaseCard() + perCard() + wellProg() + perSettings() : perSettings() + wellProg());
+  $("habCards").innerHTML = `<p style="font-size:.85rem;color:var(--muted);margin:-4px 0 12px">Registrá cómo te cuidás día a día: agua, descanso${S.per.on?" y tu ciclo":""}.</p>` + habDayBar() + waterCard(habK()) + sleepCard(habK()) + moodCard(habK()) + (S.per.on ? phaseCard() + perCard() + wellProg() + perSettings() : perSettings() + wellProg());
+  const hdt = $("habDate"); if(hdt) hdt.onchange = () => { if(!hdt.value) return; habDay = hdt.value === todayK() ? null : hdt.value; renderHab(); };
   const po = $("perOn"); if(po) po.onchange = () => { S.per.on = po.checked ? 1 : 0; save(); renderHab(); if(po.checked) toast("Listo: arriba te aparece el registro 🩸"); };
   const ph = $("perHorm"); if(ph) ph.onchange = () => { S.per.horm = ph.checked ? 1 : 0; save(); renderHab(); };
   const ps = $("perShare"); if(ps) ps.onchange = () => { S.per.share = ps.checked ? 1 : 0; save(); toast(ps.checked ? "Se va a incluir en tu reporte" : "No se comparte"); };
@@ -2885,7 +2900,7 @@ function renderHoy(){
   const hasCoachPlan = S.plan && !S.plan.own;
   $("ctaArea").innerHTML = hasCoachPlan ? ctaCard() : "";
 }
-$("hoyCards").addEventListener("click", e => { if(wellClick(e)) return; const b = e.target.closest("[data-go]"); if(b){ if(b.dataset.go==="entreno" && !S.plan){ entTab="lib"; document.querySelectorAll("#segEnt button").forEach(x=>x.classList.toggle("on",x.dataset.v==="lib")); } show(b.dataset.go); } });
+$("hoyCards").addEventListener("click", e => { if(wellClick(e, todayK())) return; const b = e.target.closest("[data-go]"); if(b){ if(b.dataset.go==="entreno" && !S.plan){ entTab="lib"; document.querySelectorAll("#segEnt button").forEach(x=>x.classList.toggle("on",x.dataset.v==="lib")); } show(b.dataset.go); } });
 
 /* ---------- PROGRESO ---------- */
 const AF = [["peso","Peso","kg"],["gr","% grasa","%"],["mm","Masa muscular","kg"],["ma","Masa adiposa","kg"],["sp","Σ pliegues","mm"],["ci","Cintura","cm"],["ca","Cadera","cm"],["br","Brazo","cm"],["mu","Muslo","cm"]];
