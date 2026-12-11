@@ -2120,7 +2120,9 @@ function suggest(it, dl){
 }
 
 /* ---------- run helpers ---------- */
-const isRun = d => d && d.t === "run";
+const isRun = d => d && (d.t === "run" || d.t === "walk");
+const isWalk = d => d && d.t === "walk";
+const APP_VER = "v68";
 const fmtT = sec => { sec = Math.round(sec||0); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); };
 const pace = r => r && r.km > 0 && r.sec > 0 ? fmtT(r.sec / r.km) + "/km" : "";
 const runTxt = r => [r.km ? fmtN(r.km)+" km" : "", r.sec ? "en "+fmtT(r.sec) : "", pace(r) ? "("+pace(r)+")" : "", r.rpe ? "· RPE "+r.rpe : "", r.fc ? "· FC "+r.fc : ""].filter(Boolean).join(" ");
@@ -2370,7 +2372,7 @@ function renderEnt(){
   if(isRun(d)){
     const r = S.draft.run || (S.draft.run = {km:"", m:"", s:"", rpe:"", fc:""});
     const km = parseFloat(String(r.km).replace(",",".")) || 0, sec = (+r.m||0)*60 + (+r.s||0);
-    h += `<div class="card"><h3>🏃 ${esc(d.n)}</h3>${d.rx?`<div class="note2" style="font-size:.9rem">📋 ${esc(d.rx).replace(/\n/g,"<br>")}</div>`:""}
+    h += `<div class="card"><h3>${isWalk(d)?"🚶":"🏃"} ${esc(d.n)}</h3>${d.rx?`<div class="note2" style="font-size:.9rem">📋 ${esc(d.rx).replace(/\n/g,"<br>")}</div>`:""}
       <div class="grid3" style="margin-top:12px"><div class="field"><label>Distancia km</label><input inputmode="decimal" data-rk="km" value="${esc(r.km)}" placeholder="Ej: 5,2"></div><div class="field"><label>Minutos</label><input inputmode="numeric" data-rk="m" value="${esc(r.m)}" placeholder="32"></div><div class="field"><label>Segundos</label><input inputmode="numeric" data-rk="s" value="${esc(r.s)}" placeholder="15"></div></div>
       <div class="sug" id="runPace">${km&&sec?"Ritmo promedio: <b>"+pace({km,sec})+"</b>":"El ritmo se calcula solo cuando cargás distancia y tiempo."}</div>
       <div class="grid2" style="margin-top:10px"><div class="field"><label>Esfuerzo (RPE 1–10)</label><select data-rk="rpe"><option value="">–</option>${[1,2,3,4,5,6,7,8,9,10].map(n=>`<option${String(r.rpe)===String(n)?" selected":""}>${n}</option>`).join("")}</select></div><div class="field"><label>FC promedio (opcional)</label><input inputmode="numeric" data-rk="fc" value="${esc(r.fc)}" placeholder="Ej: 150"></div></div>
@@ -2869,7 +2871,7 @@ function renderHoy(){
       const nd = p.days[nextDay()];
       h += `<div class="card"><div class="kv"><h3>🏋️ Entrenamiento</h3><small>${w===0?"empieza "+dLabel(p.start):"semana "+w+" de "+p.weeks}${dl?' <span class="badge">descarga</span>':""}</small></div>`
         + (done ? `<div class="big2">✅ ¡Hoy ya entrenaste!</div><p style="font-size:.85rem;color:var(--muted)">${esc(done.dn)} · ${done.run ? esc(runTxt(done.run)) : done.items.length+" ejercicios registrados"}</p>`
-                : (dl && p.dm==="wod" ? `<div class="big2">💪 Semana de WOD presencial</div>` : `<div class="big2">Te toca: ${esc(nd?nd.n:"")}</div><p style="font-size:.85rem;color:var(--muted)">${isRun(nd) ? "🏃 "+esc(nd.rx||"Run") : (nd?nd.it.length:0)+" ejercicios"}</p>`))
+                : (dl && p.dm==="wod" ? `<div class="big2">💪 Semana de WOD presencial</div>` : `<div class="big2">Te toca: ${esc(nd?nd.n:"")}</div><p style="font-size:.85rem;color:var(--muted)">${isRun(nd) ? (isWalk(nd)?"🚶 ":"🏃 ")+esc(nd.rx||(isWalk(nd)?"Caminata":"Run")) : (nd?nd.it.length:0)+" ejercicios"}</p>`))
         + `<button class="btn wide" data-go="entreno">${done?"Ver mi rutina":"Empezar a entrenar"}</button></div>`;
     }
   }
@@ -3046,7 +3048,7 @@ $("selfSave").onclick = () => {
   show("entreno"); toast(isNew ? "¡Rutina creada! 💪" : "Rutina actualizada ✓");
 };
 function planTxt(p){
-  return `*${p.name}* (${p.weeks} semanas${(p.dl||[]).length?", descarga sem. "+p.dl.join(" y "):""})\n` + p.days.map(d => `\n*${d.n}*\n` + (isRun(d) ? "🏃 "+(d.rx||"Run") : d.it.map(it => `• ${(EXI[it.x]||{}).n||it.x}: ${it.s}×${it.r1}${it.r2!=it.r1?"–"+it.r2:""}`).join("\n"))).join("\n");
+  return `*${p.name}* (${p.weeks} semanas${(p.dl||[]).length?", descarga sem. "+p.dl.join(" y "):""})\n` + p.days.map(d => `\n*${d.n}*\n` + (isRun(d) ? (isWalk(d)?"🚶 ":"🏃 ")+(d.rx||(isWalk(d)?"Caminata":"Run")) : d.it.map(it => `• ${(EXI[it.x]||{}).n||it.x}: ${it.s}×${it.r1}${it.r2!=it.r1?"–"+it.r2:""}`).join("\n"))).join("\n");
 }
 function ctaCard(){
   const msg = "Hola Eli! Armé mi rutina en la app 1dz y me gustaría que me acompañes con mi progreso. ¿Cómo son los planes?";
@@ -3085,8 +3087,8 @@ function readCoach(){
   p.dm = $("cDm").value; p.dn = $("cDn").value.trim(); p.rir = $("cRir").checked ? 1 : 0;
 }
 function renderCDays(){
-  $("cDays").innerHTML = CS.p.days.map((d, di) => `<div class="cday"><div class="dh"><input value="${esc(d.n)}" data-dn="${di}"><select data-dt="${di}" style="padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--card)"><option value=""${isRun(d)?"":" selected"}>🏋️ Fuerza</option><option value="run"${isRun(d)?" selected":""}>🏃 Run</option></select><button class="xbtn" data-deld="${di}" aria-label="Borrar día">🗑</button></div>`
-    + (isRun(d) ? `<div class="field" style="margin:8px 0 0"><label>Indicación del run</label><textarea class="ta" data-rx="${di}" placeholder="Ej: 40 min suave (Z2)&#10;o: 10 min trote + 6×400 m rápido con 90 s pausa + 10 min suave">${esc(d.rx||"")}</textarea></div></div>` : d.it.map((it, xi) => { const e = EXI[it.x] || {n:it.x, img:""};
+  $("cDays").innerHTML = CS.p.days.map((d, di) => `<div class="cday"><div class="dh"><input value="${esc(d.n)}" data-dn="${di}"><select data-dt="${di}" style="padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--card)"><option value=""${isRun(d)?"":" selected"}>🏋️ Fuerza</option><option value="run"${d.t==="run"?" selected":""}>🏃 Run</option><option value="walk"${isWalk(d)?" selected":""}>🚶 Caminata</option></select><button class="xbtn" data-deld="${di}" aria-label="Borrar día">🗑</button></div>`
+    + (isRun(d) ? `<div class="field" style="margin:8px 0 0"><label>${isWalk(d)?"Indicación de la caminata (cuánto y cómo)":"Indicación del run (cuánto y cómo)"}</label><textarea class="ta" data-rx="${di}" placeholder="${isWalk(d)?"Ej: 45 min a paso ligero, meta 4 km&#10;o: 30 min + nota para contarme cómo te sentiste":"Ej: 40 min suave (Z2)&#10;o: 10 min trote + 6×400 m rápido con 90 s pausa + 10 min suave"}">${esc(d.rx||"")}</textarea></div></div>` : d.it.map((it, xi) => { const e = EXI[it.x] || {n:it.x, img:""};
       return `<div class="cex"><div class="top"><img src="${e.img}" alt="" onerror="this.style.visibility='hidden'"><b>${esc(e.n)}</b><button class="xbtn" data-up="${di}:${xi}" aria-label="Subir">↑</button><button class="xbtn" data-delx="${di}:${xi}" aria-label="Quitar">✕</button></div>`
       + `<div class="cnum"><div><label>Series</label><input type="number" data-f="s" data-i="${di}:${xi}" value="${it.s}"></div><div><label>Reps mín</label><input type="number" data-f="r1" data-i="${di}:${xi}" value="${it.r1}"></div><div><label>Reps máx</label><input type="number" data-f="r2" data-i="${di}:${xi}" value="${it.r2}"></div><div><label>Desc. s</label><input type="number" data-f="d" data-i="${di}:${xi}" value="${it.d}"></div></div>`
       + `<div class="on"><input data-f="o" data-i="${di}:${xi}" value="${esc(it.o||"")}" placeholder="Observación para el alumno (opcional)"></div></div>`; }).join("")
@@ -3107,7 +3109,7 @@ $("cDays").addEventListener("click", e => {
   if(b.dataset.deld !== undefined){ CS.p.days.splice(+b.dataset.deld, 1); renderCDays(); }
 });
 $("cDays").addEventListener("change", e => { const t = e.target; if(t.dataset.dt === undefined) return;
-  const d = CS.p.days[+t.dataset.dt]; if(t.value === "run"){ d.t = "run"; d.rx = d.rx || ""; if(/^Día [A-H]$/.test(d.n)) d.n = "Run"; } else { delete d.t; } renderCDays(); });
+  const d = CS.p.days[+t.dataset.dt]; if(t.value === "run" || t.value === "walk"){ d.t = t.value; d.rx = d.rx || ""; if(/^(Día [A-H]|Día \d+|Run|Caminata)$/.test(d.n)) d.n = (t.value === "walk" ? "Caminata" : "Run"); } else { delete d.t; } renderCDays(); });
 function macHint(){ const p=+$("cMP").value||0, c=+$("cMC").value||0, g=+$("cMG").value||0, k=+$("cGoalK").value||0;
   if(!(p||c||g)){ $("cMacHint").textContent = "Macros opcionales. Si los dejás vacíos, la app reparte 25% proteínas, 50% carbohidratos y 25% grasas."; return; }
   const mk = Math.round(p*4+c*4+g*9);
@@ -3297,7 +3299,8 @@ async function loadRoles(){
   MYCOACH = null; AMCOACH = null;
   const co = await sb.from("coaches").select("user_id,name,code").eq("user_id", ME.id).maybeSingle();
   if(co.data) AMCOACH = co.data;
-  const li = await sb.from("links").select("coach_id,recetas_ok").eq("student_id", ME.id).limit(1);
+  let li = await sb.from("links").select("coach_id,recetas_ok").eq("student_id", ME.id).limit(1);
+  if(li.error) li = await sb.from("links").select("coach_id").eq("student_id", ME.id).limit(1); // por si todavía no existe la columna recetas_ok
   if(li.data && li.data.length){ const c = await sb.from("coaches").select("user_id,name").eq("user_id", li.data[0].coach_id).maybeSingle(); MYCOACH = {id:li.data[0].coach_id, name:(c.data&&c.data.name)||"tu entrenadora"}; window._recetasOk = !!(li.data[0].recetas_ok); }
   else { window._recetasOk = false; }
 }
@@ -3393,7 +3396,7 @@ function renderCloud(){
       + (AMCOACH ? `<p style="font-size:.85rem;margin-top:8px">👩‍🏫 <b>Cuenta de entrenadora.</b> Generá un código único para cada alumno desde el modo entrenadora.</p>` : "")
       + (MYCOACH ? `<div style="margin-top:10px;font-size:.88rem">Tu entrenadora: <b>${esc(MYCOACH.name)}</b></div><div class="grid2" style="margin-top:8px"><button class="btn" id="goChatMe">💬 Chat${un?` (${un})`:""}</button><button class="btn sec" id="unlinkMe">Desvincular</button></div>`
         : `<div style="margin-top:10px;font-size:.85rem">¿Entrenás con 1dz? Escribí el código que te dio tu entrenadora:</div><div class="grid2" style="margin-top:6px"><input id="codeIn" placeholder="Ej: 1DZ-7K4QM" style="padding:11px;border:1px solid var(--line);border-radius:12px;text-transform:uppercase"><button class="btn" id="linkMe">Vincular</button></div>`)
-      + `<button class="ghost" id="logout" style="color:var(--muted);margin-top:10px">Cerrar sesión</button>`;
+      + `<button class="ghost" id="logout" style="color:var(--muted);margin-top:10px">Cerrar sesión</button><p style="font-size:.7rem;color:var(--muted);text-align:center;margin-top:6px">Versión de la app: ${APP_VER}</p>`;
     renderCloudStatus();
   }
 }
@@ -3408,7 +3411,7 @@ document.addEventListener("click", async e => {
       if(selfInv && selfInv.coach_id === ME.id){
         // Insertar link directamente sin pasar por el RPC que bloquea auto-vínculo
         const { error: le } = await sb.from("links").upsert({coach_id:ME.id, student_id:ME.id}, {onConflict:"coach_id,student_id"});
-        if(le){ toast("No se pudo vincular"); return; }
+        if(le){ toast("No se pudo vincular: " + (le.message||"error")); return; }
         // Marcar el invite como usado
         await sb.from("invites").update({used_by: ME.id}).eq("code", c.toUpperCase());
         await loadRoles(); startMsgSub(); await pushNow(); await pullPlanOrInvite(c); renderCloud(); toast("¡Listo! Tu plan está cargado 💪"); return;
@@ -3479,7 +3482,8 @@ async function askNewPassword(){
 /* --- panel de la entrenadora --- */
 async function loadCloudStudents(){
   cloudStus = []; if(!AMCOACH) return;
-  const li = await sb.from("links").select("student_id,created_at,recetas_ok").eq("coach_id", ME.id);
+  let li = await sb.from("links").select("student_id,created_at,recetas_ok").eq("coach_id", ME.id);
+  if(li.error) li = await sb.from("links").select("student_id,created_at").eq("coach_id", ME.id); // por si todavía no existe la columna recetas_ok
   const ids = (li.data||[]).map(x => x.student_id); if(!ids.length) return;
   const linksMap = {}; (li.data||[]).forEach(r => linksMap[r.student_id] = r);
   const sd = await sb.from("shared_data").select("user_id,name,data,updated_at").in("user_id", ids);
