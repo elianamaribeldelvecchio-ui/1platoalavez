@@ -209,6 +209,9 @@ header{display:flex;align-items:center;justify-content:space-between;margin-bott
 .setrow .okb.done{background:var(--accent);border-color:var(--accent);color:#fff}
 .timer{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));background:var(--warm);color:#fff;border-radius:14px;padding:10px 16px;font-weight:700;display:none;gap:14px;align-items:center;z-index:45;box-shadow:0 6px 20px rgba(0,0,0,.2)}
 .timer.on{display:flex}
+.timer.work{background:var(--accent)}
+.blk{margin:10px 0}.blkh{width:100%;display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--card,#fff);border:1px solid var(--line,#e5e5e5);border-radius:12px;padding:12px 14px;font-size:1rem;text-align:left}
+.blk.done .blkh{opacity:.75}.blkc{font-size:.78rem;color:var(--muted);font-weight:500}.blkb{padding-top:6px}
 .timer .tcol{display:flex;flex-direction:column;gap:3px;max-width:230px}
 .timer .tcue{font-weight:500;font-size:.85rem;line-height:1.25}
 .timer button{color:#fff;text-decoration:underline;font-weight:500}
@@ -456,7 +459,7 @@ details.hisw>summary{font-weight:700;font-size:.9rem}
   <button data-v="habitos"><span class="i">🌙</span>Hábitos</button>
   <button data-v="progreso"><span class="i">📈</span>Progreso</button>
 </nav>
-<div class="timer" id="timer"><div class="tcol"><span>⏱ Descanso <b id="timerT">0:00</b></span><div class="tcue" id="timerCue"></div></div><button id="timerSkip">Saltar</button></div>
+<div class="timer" id="timer"><div class="tcol"><span><span id="timerLbl">⏱ Descanso</span> <b id="timerT">0:00</b></span><div class="tcue" id="timerCue"></div></div><button id="timerSkip">Saltar</button></div>
 
 <div class="overlay" id="ovAuth"><div class="sheet">
   <div class="sheet-head"><div><h2>☁️ Mi cuenta 1dz</h2><p class="lead">Tus datos en todos tus dispositivos.</p></div><button class="close" data-close="ovAuth">✕</button></div>
@@ -2133,7 +2136,7 @@ function suggest(it, dl){
 /* ---------- run helpers ---------- */
 const isRun = d => d && (d.t === "run" || d.t === "walk");
 const isWalk = d => d && d.t === "walk";
-const APP_VER = "v74";
+const APP_VER = "v76";
 const fmtT = sec => { sec = Math.round(sec||0); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); };
 const pace = r => r && r.km > 0 && r.sec > 0 ? fmtT(r.sec / r.km) + "/km" : "";
 const runTxt = r => [r.km ? fmtN(r.km)+" km" : "", r.sec ? "en "+fmtT(r.sec) : "", pace(r) ? "("+pace(r)+")" : "", r.rpe ? "· RPE "+r.rpe : "", r.fc ? "· FC "+r.fc : ""].filter(Boolean).join(" ");
@@ -2394,9 +2397,20 @@ function renderEnt(){
       <p style="font-size:.78rem;color:var(--muted)">RPE: 1 = muy suave, 10 = máximo esfuerzo. Los datos los podés copiar del reloj o de la app con la que corriste.</p></div>`;
   }
   const cols = p.rir ? "28px 1fr 1fr 64px 44px" : "28px 1fr 1fr 44px";
+  const grouped = d.it.some(x => x.b);
+  const blkNames = []; d.it.forEach(x => { const n = x.b||""; if(!blkNames.includes(n)) blkNames.push(n); });
+  const blkStat = n => { let tot=0, ok=0, ex=0; d.it.forEach((x,i) => { if((x.b||"")!==n) return; ex++; if(S.draft.skip[i]) return; const ns_ = dl ? Math.max(1, x.s-1) : x.s; tot += ns_; ((S.draft.rows[i]||[]).slice(0,ns_)).forEach(r => { if(r.ok) ok++; }); }); const bd = !!(S.draft.bdone && S.draft.bdone[n]); return {tot, ok, ex, done: bd || (tot>0 && ok>=tot)}; };
+  const firstPend = blkNames.find(n => !blkStat(n).done);
+  const openB = S.draft.bopen === undefined ? (firstPend === undefined ? "" : firstPend) : S.draft.bopen;
+  let curB = null;
+  const closeBlk = () => { if(curB===null) return; const k = blkNames.indexOf(curB), nx = blkNames[k+1]; h += `<button class="primary blkdone" data-bdone="${esc(curB)}" style="margin:10px 0 4px">${nx!==undefined ? "✓ Listo, guardar y seguir con "+esc(nx||"el resto") : "✓ Listo, ir a guardar el entrenamiento"}</button></div></div>`; };
   d.it.forEach((it, xi) => {
     const e = EXI[it.x] || {n:"Ejercicio",img:"",d:"",m:""};
-    if(it.b && it.b !== (d.it[xi-1]||{}).b) h += `<h4 style="margin:14px 2px 6px;color:var(--acc)">${esc(it.b)}</h4>`;
+    if(grouped && (it.b||"") !== curB){
+      closeBlk();
+      curB = it.b||""; const bs = blkStat(curB), isOpen = (curB === openB);
+      h += `<div class="blk${bs.done?" done":""}"><button class="blkh" data-bt="${esc(curB)}"><span>${bs.done?"✅":(isOpen?"▾":"▸")} <b>${esc(curB||"Otros")}</b></span><span class="blkc">${bs.ex} ejercicio${bs.ex===1?"":"s"} · ${bs.ok}/${bs.tot} series</span></button><div class="blkb" style="${isOpen?"":"display:none"}">`;
+    }
     const ns = dl ? Math.max(1, it.s-1) : it.s;
     const sg = suggest(it, dl);
     const rows = S.draft.rows[xi] || (S.draft.rows[xi] = Array.from({length:ns}, () => ({kg: sg.kg, r:"", rir:"", ok:0})));
@@ -2407,8 +2421,10 @@ function renderEnt(){
       + `<div class="sug${sg.up?" up":""}">${esc(sg.txt)}</div>`
       + `<div class="sethead" style="grid-template-columns:${cols}"><span>#</span><span>kg</span><span>${uLab(it.u)}</span>${p.rir?"<span>RIR</span>":""}<span></span></div>`
       + rows.map((r,si)=>`<div class="setrow" style="grid-template-columns:${cols}"><span class="n">${si+1}</span><input inputmode="decimal" data-k="kg" data-x="${xi}" data-s="${si}" value="${r.kg??""}" placeholder="–"><input inputmode="numeric" data-k="r" data-x="${xi}" data-s="${si}" value="${r.r??""}" placeholder="${it.r2}">${p.rir?`<input inputmode="numeric" data-k="rir" data-x="${xi}" data-s="${si}" value="${r.rir??""}" placeholder="–">`:""}<button class="okb${r.ok?" done":""}" data-ok="${xi}" data-s="${si}" data-rest="${it.d||0}" data-b="${esc(it.b||"")}">✓</button></div>`).join("")
+      + (it.u==="s" ? `<button class="btn sec" data-tgo="${xi}" style="margin:6px 0 2px;width:100%">▶ Iniciar ${it.r1} seg (te cuento el tiempo)</button>` : "")
       + `</div>`;
   });
+  closeBlk();
   h += `<div class="card"><div class="field" style="margin:0"><label>${p.own?"Notas del entrenamiento (opcional)":"Comentario para tu entrenadora (opcional)"}</label><textarea class="ta" id="entCom" placeholder="${isRun(d)?"Ej: cómo te sentiste, terreno, calor, molestias":"Ej: me molestó el hombro en el press"}">${esc(S.draft.c||"")}</textarea></div><button class="primary" id="entSave">${S.draft.edit!=null?"Guardar cambios":"Terminar y guardar entrenamiento"}</button></div>`;
   const mine = S.train.map((t,i)=>({...t, _i:i})).filter(t=>t.plan===p.name).slice(-3).reverse();
   if(mine.length) h += `<div class="card"><h3 style="font-size:1rem;margin-bottom:6px">Últimos entrenamientos</h3>${mine.map(t=>`<div class="hist"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b>${dLabel(t.date)} · ${esc(t.dn)}</b>${t.dl?' <span class="badge">descarga</span>':""}</span><button class="ghost" data-edit="${t._i}" style="width:auto;margin:0;padding:4px 10px;font-size:.78rem">✏️ Editar</button><button class="ghost" data-htrain-del="${t._i}" style="width:auto;margin:0;padding:4px 10px;font-size:.78rem;color:var(--muted)" title="Borrar">🗑</button></div>${t.run?"🏃 "+esc(runTxt(t.run))+(t.c?"<br>💬 "+esc(t.c):""):""}${t.items.map(i=>esc((EXI[i.x]||{}).n||"")+": "+i.sets.map(s=>(s.kg?fmtN(s.kg)+"×":"")+s.r+uSfx(i.u)).join(", ")).join("<br>")}</div>`).join("")}</div>`;
@@ -2427,6 +2443,18 @@ $("entRut").addEventListener("click", e => {
   const edb = e.target.closest("[data-ed]"); if(edb){ const v = +edb.dataset.ed; if(!v) entDay = null; else { const d = new Date(entK()+"T12:00"); d.setDate(d.getDate()+v); entDay = d.toISOString().slice(0,10); if(entDay === todayK()) entDay = null; } renderEnt(); return; }
   const c = e.target.closest("[data-day]"); if(c){ selDay = +c.dataset.day; renderEnt(); return; }
   const sk = e.target.closest("[data-skip]"); if(sk){ const xi = +sk.dataset.skip; if(S.draft.skip[xi]) delete S.draft.skip[xi]; else S.draft.skip[xi] = 1; save(); renderEnt(); return; }
+  const bt = e.target.closest("[data-bt]");
+  if(bt){ const n = bt.dataset.bt; const isOp = bt.nextElementSibling && bt.nextElementSibling.style.display !== "none"; S.draft.bopen = isOp ? "" : n; save(); renderEnt(); return; }
+  const bdn = e.target.closest("[data-bdone]");
+  if(bdn){ const n = bdn.dataset.bdone, dd = S.plan.days[S.draft.di]; S.draft.bdone = S.draft.bdone || {}; S.draft.bdone[n] = 1; const names = []; dd.it.forEach(x => { const m = x.b||""; if(!names.includes(m)) names.push(m); });
+    const nx = names.slice(names.indexOf(n)+1).find(m => !S.draft.bdone[m]); S.draft.bopen = nx === undefined ? "" : nx; save(); stopTimer(); renderEnt();
+    toast(nx === undefined ? "¡Último bloque listo! Guardá el entrenamiento 💪" : "Bloque guardado ✓"); const t = nx === undefined ? $("entSave") : document.querySelector('[data-bt="'+(nx||"").replace(/"/g,'\\"')+'"]'); if(t) t.scrollIntoView({behavior:"smooth", block:"start"}); return; }
+  const tgo = e.target.closest("[data-tgo]");
+  if(tgo){ const xi = +tgo.dataset.tgo, it = S.plan.days[S.draft.di].it[xi]; const rows = S.draft.rows[xi]; const si = rows.findIndex(r=>!r.ok);
+    if(si<0){ toast("Ya hiciste todas las series ✓"); return; }
+    const secs = +it.r1 || 15;
+    startTimer(secs, "", () => { const r = S.draft.rows[xi][si]; if(String(r.r??"").trim()==="") r.r = String(secs); r.ok = 1; save(); renderEnt(); if(it.d) startTimer(it.d, it.b||""); else toast("¡Serie lista!"); });
+    return; }
   const ok = e.target.closest("[data-ok]");
   if(ok){ const r = S.draft.rows[+ok.dataset.ok][+ok.dataset.s]; r.ok = r.ok?0:1;
     if(r.ok && String(r.r??"").trim()===""){ const inp = ok.parentElement.querySelector('[data-k="r"]'); if(inp && inp.placeholder){ r.r = inp.placeholder; inp.value = r.r; } } ok.classList.toggle("done", !!r.ok); save();
@@ -2692,10 +2720,11 @@ const CUES = {
 };
 let lastCue = "";
 function pickCue(b){ const a = CUES[b] || CUES[""]; let c, n = 0; do{ c = a[Math.floor(Math.random()*a.length)]; }while(c===lastCue && a.length>1 && ++n<6); lastCue = c; return c; }
-function startTimer(s, b){ stopTimer(); tLeft = s; $("timerCue").textContent = pickCue(b||""); $("timer").classList.add("on"); tick(); tmr = setInterval(tick, 1000); }
+let tEnd = null;
+function startTimer(s, b, onEnd){ stopTimer(); tLeft = s; tEnd = onEnd||null; const w = !!onEnd; $("timer").classList.toggle("work", w); $("timerLbl").textContent = w ? "💪 Dale" : "⏱ Descanso"; $("timerCue").textContent = w ? "Tiempo de trabajo: mantené el ritmo." : pickCue(b||""); $("timer").classList.add("on"); tick(); tmr = setInterval(tick, 1000); }
 function tick(){ $("timerT").textContent = Math.floor(tLeft/60)+":"+String(tLeft%60).padStart(2,"0");
-  if(tLeft<=0){ stopTimer(); toast("¡A la próxima serie!"); try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){} return; } tLeft--; }
-function stopTimer(){ clearInterval(tmr); tmr = null; $("timer").classList.remove("on"); }
+  if(tLeft<=0){ const cb = tEnd; stopTimer(); try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){} if(cb) cb(); else toast("¡A la próxima serie!"); return; } tLeft--; }
+function stopTimer(){ clearInterval(tmr); tmr = null; tEnd = null; $("timer").classList.remove("on","work"); }
 $("timerSkip").onclick = stopTimer;
 
 /* ---------- biblioteca ---------- */
