@@ -472,7 +472,7 @@ details.hisw>summary{font-weight:700;font-size:.9rem}
   <div id="stuBody"></div>
 </div></div>
 <div class="overlay" id="ovImpPlan"><div class="sheet">
-  <div class="sheet-head"><div><h2>📥 Importar plan</h2><p class="lead">Pegá el link o el código que te pasa Claude. Se carga en el editor y lo podés revisar antes de enviarlo.</p></div><button class="close" data-close="ovImpPlan">✕</button></div>
+  <div class="sheet-head"><div><h2>📥 Importar plan</h2><p class="lead">Pegá el link o el código del plan. Se carga en el editor y lo podés revisar antes de enviarlo.</p></div><button class="close" data-close="ovImpPlan">✕</button></div>
   <textarea class="ta" id="impCode" rows="6" placeholder="Pegá acá el código o el link"></textarea>
   <button class="primary" id="impGo">Cargar en el editor</button>
 </div></div>
@@ -501,7 +501,7 @@ details.hisw>summary{font-weight:700;font-size:.9rem}
 <div class="overlay coach" id="ovCoach"><div class="sheet">
   <div class="sheet-head"><div><h2 id="cTitle">👩‍🏫 Modo entrenadora</h2><p class="lead" id="cLead">Armá el plan de cada alumno y mandale su link.</p></div><button class="close" data-close="ovCoach">✕</button></div>
   <div class="card conly" style="background:var(--bg);margin-bottom:14px"><h3 style="font-size:1rem">☁️ Alumnos en la nube</h3><div id="cCloud" style="margin-top:6px"></div></div>
-  <button class="ghost conly" id="cImp" style="margin-bottom:10px">📥 Importar plan (código de Claude)</button>
+  <button class="ghost conly" id="cImp" style="margin-bottom:10px">📥 Importar plan</button>
   <div class="conly field"><label>Alumno guardado</label><select id="cSel"></select></div>
   <div class="conly field"><label>Nombre del alumno</label><input id="cName" placeholder="Ej: Laura"></div>
   <div class="conly field"><label>Mensaje para el alumno (aparece en Hoy)</label><input id="cMsg" placeholder="Ej: ¡Arrancamos el mesociclo! Prioridad: técnica"></div>
@@ -2133,7 +2133,7 @@ function suggest(it, dl){
 /* ---------- run helpers ---------- */
 const isRun = d => d && (d.t === "run" || d.t === "walk");
 const isWalk = d => d && d.t === "walk";
-const APP_VER = "v73";
+const APP_VER = "v74";
 const fmtT = sec => { sec = Math.round(sec||0); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); };
 const pace = r => r && r.km > 0 && r.sec > 0 ? fmtT(r.sec / r.km) + "/km" : "";
 const runTxt = r => [r.km ? fmtN(r.km)+" km" : "", r.sec ? "en "+fmtT(r.sec) : "", pace(r) ? "("+pace(r)+")" : "", r.rpe ? "· RPE "+r.rpe : "", r.fc ? "· FC "+r.fc : ""].filter(Boolean).join(" ");
