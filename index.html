@@ -2136,7 +2136,7 @@ function suggest(it, dl){
 /* ---------- run helpers ---------- */
 const isRun = d => d && (d.t === "run" || d.t === "walk");
 const isWalk = d => d && d.t === "walk";
-const APP_VER = "v76";
+const APP_VER = "v79";
 const fmtT = sec => { sec = Math.round(sec||0); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); };
 const pace = r => r && r.km > 0 && r.sec > 0 ? fmtT(r.sec / r.km) + "/km" : "";
 const runTxt = r => [r.km ? fmtN(r.km)+" km" : "", r.sec ? "en "+fmtT(r.sec) : "", pace(r) ? "("+pace(r)+")" : "", r.rpe ? "· RPE "+r.rpe : "", r.fc ? "· FC "+r.fc : ""].filter(Boolean).join(" ");
@@ -2363,8 +2363,8 @@ function renderEnt(){
   if(entTab==="dep") return renderDep();
   const p = S.plan;
   const ctaNegroPlan = `<div class="card cta" style="margin-top:8px"><h3>¿Querés un plan a tu medida?</h3><p>Entrenamiento, nutrición y acompañamiento personalizado con 1dz.</p><div class="cta-btns"><a class="wa" href="https://wa.me/5491127520419?text=Hola%201dz%2C%20vengo%20de%20la%20app%20y%20quiero%20info%20sobre%20los%20planes" target="_blank" rel="noopener">WhatsApp<small>11 2752-0419</small></a><a class="ig" href="https://instagram.com/1diaalavez9" target="_blank" rel="noopener">Instagram<small>@1diaalavez9</small></a></div></div>`;
-  if(!p){ $("entRut").innerHTML = `<div class="card empty2"><b style="font-size:1.05rem">Todavía no tenés una rutina</b><br><br>Armala vos con los ejercicios de la biblioteca y registrá cada entrenamiento.<br><br><button class="btn wide" id="goSelf">✏️ Armar mi rutina</button><button class="btn sec wide" id="goLib" style="margin-top:8px">Ver la biblioteca de ejercicios</button><p style="font-size:.8rem;color:var(--muted);margin-top:12px">¿Entrenás con 1dz? Tu entrenadora te manda tu plan por link de WhatsApp: abrilo y se carga solo.</p></div>` + ctaCard() + ctaNegroPlan;
-    $("goLib").onclick = () => document.querySelector('#segEnt [data-v="lib"]').click(); $("goSelf").onclick = openSelf; return; }
+  if(!p){ $("entRut").innerHTML = `<div class="card empty2"><b style="font-size:1.05rem">Todavía no tenés una rutina</b><br><br>Armala vos con los ejercicios de la biblioteca y registrá cada entrenamiento.<br><br><button class="btn wide" id="goSelf">✏️ Armar mi rutina</button><button class="btn sec wide" id="goLib" style="margin-top:8px">Ver la biblioteca de ejercicios</button><button class="btn wide" id="goFind" style="margin-top:8px">🔄 Buscar el plan de mi entrenadora</button><p style="font-size:.8rem;color:var(--muted);margin-top:12px">¿Entrenás con 1dz? Tu entrenadora te manda tu plan por link de WhatsApp: abrilo y se carga solo.</p></div>` + ctaCard() + ctaNegroPlan;
+    $("goLib").onclick = () => document.querySelector('#segEnt [data-v="lib"]').click(); $("goSelf").onclick = openSelf; $("goFind").onclick = findMyPlan; return; }
   const w = planWeek(entK());
   if((selDay===null || selDay>=p.days.length) && S.draft && S.draft.date===entK() && S.draft.di < p.days.length) selDay = S.draft.di;
   if(selDay===null || selDay>=p.days.length) selDay = nextDay();
@@ -2399,7 +2399,7 @@ function renderEnt(){
   const cols = p.rir ? "28px 1fr 1fr 64px 44px" : "28px 1fr 1fr 44px";
   const grouped = d.it.some(x => x.b);
   const blkNames = []; d.it.forEach(x => { const n = x.b||""; if(!blkNames.includes(n)) blkNames.push(n); });
-  const blkStat = n => { let tot=0, ok=0, ex=0; d.it.forEach((x,i) => { if((x.b||"")!==n) return; ex++; if(S.draft.skip[i]) return; const ns_ = dl ? Math.max(1, x.s-1) : x.s; tot += ns_; ((S.draft.rows[i]||[]).slice(0,ns_)).forEach(r => { if(r.ok) ok++; }); }); const bd = !!(S.draft.bdone && S.draft.bdone[n]); return {tot, ok, ex, done: bd || (tot>0 && ok>=tot)}; };
+  const blkStat = n => { let tot=0, ok=0, ex=0; d.it.forEach((x,i) => { if((x.b||"")!==n) return; ex++; if(S.draft.skip[i]) return; const ns_ = Math.min(12, dl ? Math.max(1, x.s-1) : x.s); tot += ns_; ((S.draft.rows[i]||[]).slice(0,ns_)).forEach(r => { if(r.ok) ok++; }); }); const bd = !!(S.draft.bdone && S.draft.bdone[n]); return {tot, ok, ex, done: bd || (tot>0 && ok>=tot)}; };
   const firstPend = blkNames.find(n => !blkStat(n).done);
   const openB = S.draft.bopen === undefined ? (firstPend === undefined ? "" : firstPend) : S.draft.bopen;
   let curB = null;
@@ -2411,7 +2411,7 @@ function renderEnt(){
       curB = it.b||""; const bs = blkStat(curB), isOpen = (curB === openB);
       h += `<div class="blk${bs.done?" done":""}"><button class="blkh" data-bt="${esc(curB)}"><span>${bs.done?"✅":(isOpen?"▾":"▸")} <b>${esc(curB||"Otros")}</b></span><span class="blkc">${bs.ex} ejercicio${bs.ex===1?"":"s"} · ${bs.ok}/${bs.tot} series</span></button><div class="blkb" style="${isOpen?"":"display:none"}">`;
     }
-    const ns = dl ? Math.max(1, it.s-1) : it.s;
+    const ns = Math.min(12, dl ? Math.max(1, it.s-1) : it.s);
     const sg = suggest(it, dl);
     const rows = S.draft.rows[xi] || (S.draft.rows[xi] = Array.from({length:ns}, () => ({kg: sg.kg, r:"", rir:"", ok:0})));
     while(rows.length < ns) rows.push({kg:sg.kg, r:"", rir:"", ok:0}); rows.length = ns;
@@ -2710,7 +2710,7 @@ function saveSession(){
 }
 
 /* ---------- temporizador de descanso ---------- */
-let tmr = null, tLeft = 0;
+let tmr = null, tAt = 0;
 const CUES = {
  "Fuerza":["Acordate de respirar: soltá el aire cuando empujás.","Empujá el piso con todo el pie.","Descansá, vas bien.","Primero la técnica, después el peso.","Apretá el abdomen antes de empezar la serie.","Subí el peso solo cuando se siente fácil, no siempre.","Controlá la bajada, sin apuro."],
  "Pliometría":["Caé suave y firme, rodillas alineadas.","Descansá bien: acá importa la calidad, no la cantidad.","Respirá y soltá los hombros.","Cada salto con ganas, vas bien."],
@@ -2721,11 +2721,19 @@ const CUES = {
 let lastCue = "";
 function pickCue(b){ const a = CUES[b] || CUES[""]; let c, n = 0; do{ c = a[Math.floor(Math.random()*a.length)]; }while(c===lastCue && a.length>1 && ++n<6); lastCue = c; return c; }
 let tEnd = null;
-function startTimer(s, b, onEnd){ stopTimer(); tLeft = s; tEnd = onEnd||null; const w = !!onEnd; $("timer").classList.toggle("work", w); $("timerLbl").textContent = w ? "💪 Dale" : "⏱ Descanso"; $("timerCue").textContent = w ? "Tiempo de trabajo: mantené el ritmo." : pickCue(b||""); $("timer").classList.add("on"); tick(); tmr = setInterval(tick, 1000); }
-function tick(){ $("timerT").textContent = Math.floor(tLeft/60)+":"+String(tLeft%60).padStart(2,"0");
-  if(tLeft<=0){ const cb = tEnd; stopTimer(); try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){} if(cb) cb(); else toast("¡A la próxima serie!"); return; } tLeft--; }
-function stopTimer(){ clearInterval(tmr); tmr = null; tEnd = null; $("timer").classList.remove("on","work"); }
+function startTimer(s, b, onEnd){ stopTimer(); tAt = Date.now() + s*1000; tEnd = onEnd||null; const w = !!onEnd; $("timer").classList.toggle("work", w); $("timerLbl").textContent = w ? "💪 Dale" : "⏱ Descanso"; $("timerCue").textContent = w ? "Tiempo de trabajo: mantené el ritmo." : pickCue(b||""); $("timer").classList.add("on");
+  if(!w){ try{ localStorage.setItem("1dz.rest", JSON.stringify({at:tAt, b:b||""})); }catch(e){} }
+  tick(); tmr = setInterval(tick, 500); }
+function tick(){ const left = Math.max(0, Math.ceil((tAt - Date.now())/1000)); $("timerT").textContent = Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
+  if(left<=0){ const cb = tEnd; stopTimer(); try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){} if(cb) cb(); else toast("¡A la próxima serie!"); } }
+function stopTimer(){ clearInterval(tmr); tmr = null; tEnd = null; $("timer").classList.remove("on","work"); try{ localStorage.removeItem("1dz.rest"); }catch(e){} }
+function resumeTimer(){ if(tmr){ tick(); return; } let o = null; try{ o = JSON.parse(localStorage.getItem("1dz.rest")||"null"); }catch(e){} if(!o || !o.at) return;
+  if(o.at <= Date.now()){ try{ localStorage.removeItem("1dz.rest"); }catch(e){} return; }
+  tAt = o.at; tEnd = null; $("timer").classList.remove("work"); $("timerLbl").textContent = "⏱ Descanso"; $("timerCue").textContent = pickCue(o.b||""); $("timer").classList.add("on"); tick(); tmr = setInterval(tick, 500); }
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") resumeTimer(); });
+window.addEventListener("pageshow", resumeTimer); window.addEventListener("focus", resumeTimer);
 $("timerSkip").onclick = stopTimer;
+resumeTimer();
 
 /* ---------- biblioteca ---------- */
 function libChips(el, cur, onPick){
@@ -3184,7 +3192,7 @@ function renderCDays(){
   $("cDays").innerHTML = CS.p.days.map((d, di) => `<div class="cday"><div class="dh"><input value="${esc(d.n)}" data-dn="${di}"><select data-dt="${di}" style="padding:9px;border:1px solid var(--line);border-radius:10px;background:var(--card)"><option value=""${isRun(d)?"":" selected"}>🏋️ Fuerza</option><option value="run"${d.t==="run"?" selected":""}>🏃 Run</option><option value="walk"${isWalk(d)?" selected":""}>🚶 Caminata</option></select><button class="xbtn" data-deld="${di}" aria-label="Borrar día">🗑</button></div>`
     + (isRun(d) ? `<div class="field" style="margin:8px 0 0"><label>${isWalk(d)?"Indicación de la caminata (cuánto y cómo)":"Indicación del run (cuánto y cómo)"}</label><textarea class="ta" data-rx="${di}" placeholder="${isWalk(d)?"Ej: 45 min a paso ligero, meta 4 km&#10;o: 30 min + nota para contarme cómo te sentiste":"Ej: 40 min suave (Z2)&#10;o: 10 min trote + 6×400 m rápido con 90 s pausa + 10 min suave"}">${esc(d.rx||"")}</textarea></div></div>` : d.it.map((it, xi) => { const e = EXI[it.x] || {n:it.x, img:""};
       return `<div class="cex"><div class="top"><img src="${e.img}" alt="" onerror="this.style.visibility='hidden'"><b>${esc(e.n)}</b><button class="xbtn" data-up="${di}:${xi}" aria-label="Subir">↑</button><button class="xbtn" data-delx="${di}:${xi}" aria-label="Quitar">✕</button></div>`
-      + `<div class="cnum"><div><label>Series</label><input type="number" data-f="s" data-i="${di}:${xi}" value="${it.s}"></div><div><label>${it.u?uLab(it.u):"Reps"} mín</label><input type="number" data-f="r1" data-i="${di}:${xi}" value="${it.r1}"></div><div><label>${it.u?uLab(it.u):"Reps"} máx</label><input type="number" data-f="r2" data-i="${di}:${xi}" value="${it.r2}"></div><div><label>Desc. s</label><input type="number" data-f="d" data-i="${di}:${xi}" value="${it.d}"></div></div>`
+      + `<div class="cnum"><div><label>Series</label><input type="number" min="1" max="12" data-f="s" data-i="${di}:${xi}" value="${it.s}"></div><div><label>${it.u?uLab(it.u):"Reps"} mín</label><input type="number" data-f="r1" data-i="${di}:${xi}" value="${it.r1}"></div><div><label>${it.u?uLab(it.u):"Reps"} máx</label><input type="number" data-f="r2" data-i="${di}:${xi}" value="${it.r2}"></div><div><label>Desc. s</label><input type="number" data-f="d" data-i="${di}:${xi}" value="${it.d}"></div></div>`
       + `<div class="on" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px"><select data-f="u" data-i="${di}:${xi}" aria-label="Se mide en" style="padding:8px 6px;border:1px solid var(--line);border-radius:8px;background:var(--card)"><option value=""${it.u?"":" selected"}>Se mide en: repeticiones</option><option value="s"${it.u==="s"?" selected":""}>Se mide en: segundos</option><option value="min"${it.u==="min"?" selected":""}>Se mide en: minutos</option><option value="m"${it.u==="m"?" selected":""}>Se mide en: metros</option></select><input data-f="b" data-i="${di}:${xi}" value="${esc(it.b||"")}" placeholder="Bloque (Ej: Movilidad)"></div>`
       + `<div class="on"><input data-f="o" data-i="${di}:${xi}" value="${esc(it.o||"")}" placeholder="Observación para el alumno (opcional)"></div></div>`; }).join("")
     + `<button class="ghost" data-addx="${di}">+ Agregar ejercicio</button></div>`)).join("");
@@ -3326,13 +3334,11 @@ async function cloudInit(){
 }
 async function afterLogin(isNew){
   CLOUD_ERR = "";
-  try{
-    await pullNow(true);
-    await loadRoles();
-    await pullPlan();
-    startMsgSub();
-    await refreshUnread();
-  }catch(e){ CLOUD_ERR = "No se pudo conectar con la nube. Probá de nuevo en un rato."; }
+  const step = async f => { try{ await f(); }catch(e){ CLOUD_ERR = "No se pudo conectar con la nube. Probá de nuevo en un rato."; } };
+  await step(() => pullNow(true));
+  await step(loadRoles);
+  await step(pullPlan);
+  await step(async () => { startMsgSub(); await refreshUnread(); });
   renderCloud(); if(VIEW==="hoy") renderHoy();
 }
 const hasData = o => !!(o && ((o.train||[]).length || Object.keys(o.log||{}).length || o.plan || (o.bw||[]).length));
@@ -3342,7 +3348,14 @@ function normS(){
 }
 function applyRemote(d){
   const keep = {coachOk:S.coachOk};
+  const L = JSON.parse(JSON.stringify(S));
   Object.keys(S).forEach(k => delete S[k]); Object.assign(S, d, keep); normS();
+  // lo que solo estaba en este celu se conserva (nada se pierde al sincronizar)
+  Object.keys((L.coach && L.coach.students) || {}).forEach(n => { if(!S.coach.students[n]) S.coach.students[n] = L.coach.students[n]; });
+  ["train","bw","antro","sport"].forEach(k => { if(!Array.isArray(L[k])) return; S[k] = S[k] || []; const have = new Set(S[k].map(x => JSON.stringify(x))); L[k].forEach(x => { if(!have.has(JSON.stringify(x))) S[k].push(x); }); });
+  ["log","water","sleep","mood"].forEach(k => { if(!L[k]) return; S[k] = S[k] || {}; Object.keys(L[k]).forEach(dk => { if(!(dk in S[k])) S[k][dk] = L[k][dk]; }); });
+  if(L.draft && !S.draft) S.draft = L.draft;
+  if(L.drafts){ S.drafts = S.drafts || {}; Object.keys(L.drafts).forEach(k => { if(!S.drafts[k]) S.drafts[k] = L.drafts[k]; }); }
   S._uid = ME.id; _saveLocal(); applyMods(); selDay = null; show(VIEW);
 }
 async function pullNow(first){
@@ -3398,18 +3411,28 @@ async function pushNow(){
 async function loadRoles(){
   MYCOACH = null; AMCOACH = null;
   const co = await sb.from("coaches").select("user_id,name,code").eq("user_id", ME.id).maybeSingle();
+  window._rolesErr = co.error ? (co.error.message || "error de conexión") : "";
   if(co.data) AMCOACH = co.data;
   let li = await sb.from("links").select("coach_id,recetas_ok").eq("student_id", ME.id).limit(1);
   if(li.error) li = await sb.from("links").select("coach_id").eq("student_id", ME.id).limit(1); // por si todavía no existe la columna recetas_ok
   if(li.data && li.data.length){ const c = await sb.from("coaches").select("user_id,name").eq("user_id", li.data[0].coach_id).maybeSingle(); MYCOACH = {id:li.data[0].coach_id, name:(c.data&&c.data.name)||"tu entrenadora"}; window._recetasOk = !!(li.data[0].recetas_ok); }
   else { window._recetasOk = false; }
 }
+function keepDrafts(oldP, newP){
+  // pasa lo ya cargado de hoy al plan nuevo, emparejando por ejercicio (aunque cambie el orden o el nombre del plan)
+  const remap = dr => { if(!dr || dr.edit != null || !oldP || !oldP.days || !newP.days) return null; const od = oldP.days[dr.di], nd = newP.days[dr.di]; if(!od || !nd) return null;
+    const used = new Set(), out = {...dr, rows:{}, skip:{}};
+    nd.it.forEach((it, j) => { const i = od.it.findIndex((o, k) => o.x === it.x && !used.has(k)); if(i < 0) return; used.add(i); if(dr.rows && dr.rows[i]) out.rows[j] = dr.rows[i]; if(dr.skip && dr.skip[i]) out.skip[j] = 1; });
+    return out; };
+  const nd = {}; Object.keys(S.drafts||{}).forEach(k => { const r = remap(S.drafts[k]); if(r) nd[k] = r; });
+  const cur = remap(S.draft); S.drafts = nd; S.draft = cur;
+}
 function applyPayload(P){
   if(P.n && !(S.profile.name||"").trim()) S.profile.name = P.n;
   S.mod = {e: P.mod ? +P.mod.e : 1, c: P.mod ? +P.mod.c : 1, a: P.mod ? +P.mod.a : 0};
   if(P.k > 0){ S.profile.goal = +P.k; S.profile.manual = +P.k; }
   if("mp" in P){ S.profile.mp = +P.mp || ""; S.profile.mc = +P.mc || ""; S.profile.mg = +P.mg || ""; }
-  if(P.p){ if(!S.plan || S.plan.name !== P.p.name){ S.draft = null; S.drafts = {}; } S.plan = P.p; }
+  if(P.p){ keepDrafts(S.plan, P.p); S.plan = P.p; }
   S.coachMsg = P.msg || "";
   if("nx" in P) S.nextAn = P.nx ? {d:P.nx, t:P.nxt||""} : null;
   (P.an || []).forEach(m => { S.antro = S.antro.filter(x => x.d !== m.d); S.antro.push(m); });
@@ -3418,16 +3441,29 @@ async function pullPlanOrInvite(usedCode){
   // Try to get plan from the invite payload first (for new students)
   if(usedCode && sb && ME){
     const { data: inv } = await sb.from("invites").select("payload").eq("code", usedCode.toUpperCase()).maybeSingle();
-    if(inv && inv.payload){ applyPayload(inv.payload); S._planTs = Date.now(); save(); applyMods(); selDay = null; if(VIEW!=="comidas") show(VIEW); toast("¡Tu plan está listo! 💪"); return; }
+    if(inv && inv.payload){ const hadPlan = !!inv.payload.p; applyPayload(inv.payload); if(hadPlan) S._planTs = Date.now(); save(); applyMods(); selDay = null; if(VIEW!=="comidas") show(VIEW); if(hadPlan) toast("¡Tu plan está listo! 💪"); }
   }
   await pullPlan();
 }
-async function pullPlan(){
-  if(!sb || !ME || !MYCOACH) return;
-  const { data } = await sb.from("plans").select("payload,updated_at").eq("student_id", ME.id).maybeSingle();
-  if(!data) return;
+async function pullPlan(force){
+  if(!sb || !ME || !MYCOACH) return "nolink";
+  const { data, error } = await sb.from("plans").select("payload,updated_at").eq("student_id", ME.id).maybeSingle();
+  if(error) return "err";
+  if(!data) return "noplan";
   const ts = Date.parse(data.updated_at) || 0;
-  if(ts > (S._planTs || 0)){ applyPayload(data.payload); S._planTs = ts; save(); applyMods(); selDay = null; if(VIEW!=="comidas") show(VIEW); toast("Tu entrenadora actualizó tu plan 💪"); }
+  if(force || !S.plan || ts > (S._planTs || 0)){ applyPayload(data.payload); S._planTs = ts; save(); applyMods(); selDay = null; if(VIEW!=="comidas") show(VIEW); toast("Tu entrenadora actualizó tu plan 💪"); return "ok"; }
+  return "same";
+}
+async function findMyPlan(){
+  try{
+    if(!sb || !ME){ toast("Primero iniciá sesión en Progreso → ☁️ Mi cuenta"); return; }
+    await loadRoles();
+    const r = await pullPlan(true);
+    if(r==="nolink") toast("Todavía no estás vinculada/o con tu entrenadora. Probá con el código que te pasó.");
+    else if(r==="noplan") toast("Tu entrenadora todavía no te envió el plan. Pedile que toque «Enviar plan».");
+    else if(r==="err") toast("No pude conectar. Revisá tu internet y probá de nuevo.");
+    else { renderEnt(); }
+  }catch(e){ toast("No pude conectar. Revisá tu internet y probá de nuevo."); }
 }
 
 /* --- mensajes / chat --- */
@@ -3596,7 +3632,8 @@ async function loadCloudStudents(){
 async function renderCoachCloud(){
   const el = $("cCloud"); if(!el) return;
   if(!ME){ el.innerHTML = `<p style="font-size:.85rem;color:var(--muted)">Para ver a tus alumnos en la nube, iniciá sesión con tu cuenta en <b>Progreso → ☁️ Mi cuenta</b>.</p>`; return; }
-  if(!AMCOACH){ el.innerHTML = `<p style="font-size:.85rem;color:var(--muted)">Tu cuenta (${esc(ME.email)}) todavía no está habilitada como entrenadora. Se habilita una sola vez desde Supabase.</p>`; return; }
+  if(!AMCOACH){ el.innerHTML = `<p style="font-size:.85rem;color:var(--muted)">Conectando con tu cuenta…</p>`; try{ await loadRoles(); }catch(e){ window._rolesErr = e && e.message || "sin conexión"; } }
+  if(!AMCOACH){ el.innerHTML = `<p style="font-size:.85rem;color:var(--muted)">No pude confirmar tu cuenta de entrenadora (${esc(ME.email)})${window._rolesErr?": "+esc(window._rolesErr):""}. Suele ser internet o la sesión vencida.</p><button class="ghost" id="rolesRetry" style="margin-top:6px">🔄 Reintentar</button>`; const rb = $("rolesRetry"); if(rb) rb.onclick = () => renderCoachCloud(); return; }
   el.innerHTML = `<p style="font-size:.85rem;color:var(--muted)">Cargando alumnos…</p>`;
   try{ await loadCloudStudents(); }catch(e){ el.innerHTML = `<p style="color:#c8364b">No se pudo cargar la lista.</p>`; return; }
   let inv = []; try{ const r = await sb.from("invites").select("code,label,created_at,used_by").eq("coach_id", ME.id).is("used_by", null).order("created_at", {ascending:false}); inv = r.data || []; }catch(e){}
