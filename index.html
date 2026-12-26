@@ -515,6 +515,19 @@ details.hisw>summary{font-weight:700;font-size:.9rem}
   </div>
   <div class="conly field"><label>Objetivo de calorías (opcional)</label><input type="number" inputmode="numeric" id="cGoalK" placeholder="Ej: 1900"></div>
   <div class="conly grid3"><div class="field"><label>Proteínas g</label><input type="number" inputmode="numeric" id="cMP" placeholder="Ej: 120"></div><div class="field"><label>Carbohidratos g</label><input type="number" inputmode="numeric" id="cMC" placeholder="Ej: 200"></div><div class="field"><label>Grasas g</label><input type="number" inputmode="numeric" id="cMG" placeholder="Ej: 60"></div></div>
+  <details class="conly card" style="background:var(--bg);margin:0 0 10px;padding:10px 12px" id="cbBox">
+    <summary style="font-weight:700;cursor:pointer">🧮 Calcular calorías con peso, altura, edad y actividad</summary>
+    <div class="grid2" style="margin-top:10px">
+      <div class="field"><label>Sexo</label><select id="cbSex"><option value="f">Mujer</option><option value="m">Varón</option></select></div>
+      <div class="field"><label>Edad</label><input type="number" inputmode="numeric" id="cbAge" placeholder="30"></div>
+      <div class="field"><label>Peso (kg)</label><input type="number" inputmode="decimal" id="cbW" placeholder="65"></div>
+      <div class="field"><label>Altura (cm)</label><input type="number" inputmode="numeric" id="cbH" placeholder="165"></div>
+    </div>
+    <div class="field"><label>Actividad física</label><select id="cbAct"><option value="1.2">Poca o nada</option><option value="1.375">Liviana (1 a 3 días por semana)</option><option value="1.55" selected>Moderada (3 a 5 días por semana)</option><option value="1.725">Alta (6 a 7 días por semana)</option></select></div>
+    <div class="field"><label>Objetivo</label><select id="cbObj"><option value="lose">Perder adiposidad</option><option value="keep" selected>Mantener y construir hábitos</option><option value="gain">Ganar masa muscular (superávit)</option></select></div>
+    <button class="btn wide" id="cbGo" type="button">Calcular y completar</button>
+    <p id="cbRes" style="font-size:.84rem;margin-top:8px;color:var(--muted)"></p>
+  </details>
   <p class="conly" style="font-size:.78rem;color:var(--muted);margin:-4px 0 8px" id="cMacHint">Macros opcionales. Si los dejás vacíos, la app reparte 25% proteínas, 50% carbohidratos y 25% grasas.</p>
   <h3 style="margin:16px 0 8px">Mesociclo</h3>
   <div class="grid2">
@@ -596,10 +609,11 @@ details.hisw>summary{font-weight:700;font-size:.9rem}
       </select>
     </div>
     <div class="field"><label>¿Qué buscás?</label>
-      <div class="seg" id="segObj"><button data-v="lose">Bajar</button><button data-v="keep">Mantener</button><button data-v="gain">Subir</button></div>
+      <div class="seg" id="segObj"><button data-v="lose">Perder adiposidad</button><button data-v="keep">Mantener y hábitos</button><button data-v="gain">Ganar masa muscular</button></div>
     </div>
     <div class="goal-preview">Tu referencia: <b id="goalCalc">—</b> kcal/día</div>
-    <div class="field" style="margin-top:10px"><label>O escribí tu propio objetivo (opcional)</label><input type="number" id="inManual" placeholder="Ej: 1800 (te lo indicó tu nutricionista)"></div>
+    <p id="goalNote" style="font-size:.8rem;color:var(--muted);text-align:center;margin:4px 0 0"></p>
+    <div class="field" style="margin-top:10px"><label>O escribí tu propio objetivo (opcional)</label><input type="number" id="inManual" placeholder="Ej: 1800"></div>
 
     <!-- Distribución de macros auto-calculada -->
     <div id="macroAutoBox" style="margin-top:14px;display:none">
@@ -990,6 +1004,7 @@ const FOODS = [
  ["pre", "Fainá", "1 porción (80 g)", 180, 6, 18, 9, 0],
  ["pre", "Tarta de verdura", "1 porción (150 g)", 300, 10, 25, 18, 0],
  ["pre", "Tarta de jamón y queso", "1 porción (150 g)", 380, 14, 28, 24, 0],
+ ["pre", "Tarta de atún (Kary)", "1 porción (317 g)", 795, 41, 61, 43, 0],
  ["pre", "Tortilla de papas", "1 porción (150 g)", 240, 8, 20, 14, 0],
  ["pre", "Pastel de papas", "1 porción (300 g)", 420, 22, 35, 21, 0],
  ["pre", "Canelones de verdura con salsa", "2 unidades (300 g)", 450, 20, 40, 23, 0],
@@ -1884,7 +1899,7 @@ const fmtD=d=>d.toLocaleDateString("es-AR",{weekday:"short",day:"numeric",month:
 function sums(list){let k=0,p=0,c=0,g=0;list.forEach(e=>{k+=e.k*e.q;p+=e.p*e.q;c+=e.c*e.q;g+=e.g*e.q});return{k:Math.round(k),p:Math.round(p),c:Math.round(c),g:Math.round(g)}}
 function buildReport(){
   const P=S.profile,goal=P.goal||2000,name=$("repName").value.trim(),note=$("repNote").value.trim();
-  const objTxt={lose:"bajar",keep:"mantener",gain:"subir"}[P.obj]||"—";
+  const objTxt=({lose:"perder adiposidad",keep:"mantener y construir hábitos",gain:"ganar masa muscular"})[P.obj]||"—";
   let t=`📊 *Reporte 1 plato a la vez*\n`;
   if(name)t+=`👤 ${name}\n`;
   t+=`🎯 Objetivo: ${goal} kcal/día (${objTxt})\n`;
@@ -1919,14 +1934,27 @@ $("repCopy").onclick=async()=>{try{await navigator.clipboard.writeText(buildRepo
 
 /* --- Objetivo --- */
 let tmpSex,tmpObj;
+// Estimación de calorías: Mifflin-St Jeor (metabolismo basal) × factor de actividad, con ajuste según el objetivo.
+// lose = perder adiposidad (−15%, con piso mínimo) · keep = mantenimiento y construcción de hábitos · gain = superávit para ganar masa muscular (+10%)
+const OBJ_TXT = {lose:"Perder adiposidad", keep:"Mantener y construir hábitos", gain:"Ganar masa muscular"};
+function estKcal(sex,a,w,h,act,obj){
+  a=+a; w=+w; h=+h; act=+act||1.375;
+  if(!(a&&w&&h)) return null;
+  const bmr=10*w+6.25*h-5*a+(sex==="m"?5:-161);
+  const tdee=bmr*act;
+  let t=tdee, adj=0;
+  if(obj==="lose"){ t=Math.max(tdee*.85, sex==="m"?1500:1200); adj=-15; }
+  if(obj==="gain"){ t=tdee*1.1; adj=10; }
+  return {bmr:Math.round(bmr), tdee:Math.round(tdee/10)*10, goal:Math.round(t/50)*50, adj, floor: obj==="lose" && tdee*.85 < (sex==="m"?1500:1200)};
+}
 function calcGoal(){
-  const a=+$("inAge").value,w=+$("inW").value,h=+$("inH").value,act=+$("inAct").value;
-  if(!(a&&w&&h))return null;
-  const bmr=10*w+6.25*h-5*a+(tmpSex==="m"?5:-161);
-  let t=bmr*act;
-  if(tmpObj==="lose")t=Math.max(t*.85,tmpSex==="m"?1500:1200);
-  if(tmpObj==="gain")t=t*1.1;
-  return Math.round(t/50)*50;
+  const e=estKcal(tmpSex,$("inAge").value,$("inW").value,$("inH").value,$("inAct").value,tmpObj);
+  return e ? e.goal : null;
+}
+function adjTxt(e,obj){
+  if(!e) return "";
+  const a = obj==="lose" ? "perder adiposidad, un déficit suave de 15%" : obj==="gain" ? "ganar masa muscular, un superávit de 10%" : "mantener y construir hábitos, sin ajuste";
+  return `Tu cuerpo gasta unas <b>${e.tdee.toLocaleString("es-AR")}</b> kcal por día. Para ${a}: <b>${e.goal.toLocaleString("es-AR")}</b> kcal.`+(e.floor?" (No bajamos del mínimo para que comas lo suficiente.)":"");
 }
 function setSeg(id,v){document.querySelectorAll(`#${id} button`).forEach(b=>b.classList.toggle("on",b.dataset.v===v))}
 // Calcula macros sugeridos: P = peso×1.8; resto se reparte carbs ~50% kcal, grasas ~25% kcal
@@ -1944,6 +1972,7 @@ function calcAutoMacros(w, goal){
 function updPreview(){
   const g = calcGoal();
   $("goalCalc").textContent = g ? g.toLocaleString("es-AR") : "—";
+  $("goalNote").innerHTML = g ? adjTxt(estKcal(tmpSex,$("inAge").value,$("inW").value,$("inH").value,$("inAct").value,tmpObj), tmpObj) : "Completá sexo, edad, peso, altura y actividad, y te calculo tus calorías.";
   const w = +$("inW").value;
   const goal = +$("inManual").value || g || 0;
   const mac = (w && goal) ? calcAutoMacros(w, goal) : null;
@@ -2136,7 +2165,7 @@ function suggest(it, dl){
 /* ---------- run helpers ---------- */
 const isRun = d => d && (d.t === "run" || d.t === "walk");
 const isWalk = d => d && d.t === "walk";
-const APP_VER = "v81";
+const APP_VER = "v82";
 const fmtT = sec => { sec = Math.round(sec||0); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); };
 const pace = r => r && r.km > 0 && r.sec > 0 ? fmtT(r.sec / r.km) + "/km" : "";
 const cadTxt = (steps,sec) => steps > 0 && sec > 0 ? "Cadencia: <b>"+Math.round(steps/(sec/60))+" pasos/min</b>" : "";
@@ -2390,10 +2419,10 @@ function renderEnt(){
   }
   S.draft.skip = S.draft.skip || {};
   const dl = isDl(w), d = p.days[selDay];
-  let h = `<div class="card"><div class="kv"><div><h3>${esc(p.name)}</h3><small>${w===0?"Empieza el "+dLabel(p.start):"Semana "+w+" de "+p.weeks}</small></div>${dl?'<span class="badge">DESCARGA</span>':""}</div></div>` + pushCard();
+  let h = `<div class="card"><div class="kv"><div><h3>${esc(p.name)}</h3><small>${w===0?"Empieza el "+dLabel(p.start):"Semana "+w+" de "+p.weeks}</small></div>${dl?'<span class="badge">DESCARGA</span>':""}</div></div>` + pushCard() + vidSlot();
   if(dl && p.dm==="wod" && !wodAnyway){
     $("entRut").innerHTML = h + `<div class="banner wod">💪 <b>Semana de WOD presencial con 1dz.</b><br>Esta semana entrenás en el gym con tu entrenadora.${p.dn?"<br>"+esc(p.dn):""}</div><button class="btn sec wide" id="wodAny">Igual quiero registrar mi rutina</button>`;
-    $("wodAny").onclick = () => { wodAnyway = true; renderEnt(); }; return;
+    $("wodAny").onclick = () => { wodAnyway = true; renderEnt(); }; try{ if(MYCOACH && ME) renderVidBox(); }catch(e){} return;
   }
   if(S.draft.edit != null && S.train[S.draft.edit]) h += `<div class="banner dl">✏️ <b>Editando el entrenamiento del ${dLabel(S.train[S.draft.edit].date)}.</b> Corregí lo que necesites y tocá "Guardar cambios".<br><button class="ghost" id="edCancel" style="width:auto;padding:4px 0">Cancelar edición</button></div>`;
   if(S.per && S.per.on && !S.per.horm && S.per.list.length){ const x = phaseAt(todayK()); if(x && !x.late && (x.ph==="men" || x.ph==="lut")) h += `<div class="banner" style="background:#fbeff5;color:#7a2350;border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:.85rem">${PH[x.ph].ic} Estás en tu fase ${PH[x.ph].n.toLowerCase()}. Si hoy rendís menos o te cuesta más, es normal y no es un retroceso: ajustá la carga si lo necesitás.</div>`; }
@@ -2448,7 +2477,6 @@ function renderEnt(){
 if(!p.own) h += `<div class="card" style="border:2px dashed var(--line)"><p style="font-size:.88rem;color:var(--muted);margin-bottom:10px">¿Hoy adaptaste los ejercicios? Podés registrar lo que hiciste realmente sin tocar el plan de tu entrenadora.</p><button class="btn sec wide" id="altVarBtn">🔄 Registrar variante de hoy</button></div>`;
   if(S.train.length) h += `<button class="btn sec wide" id="goHis">📂 Ver historial completo (${S.train.length})</button>`;
   if(p.own) h += `<div class="card cta" style="margin-top:8px"><h3>¿Querés un plan a tu medida?</h3><p>Entrenamiento, nutrición y acompañamiento personalizado con 1dz.</p><div class="cta-btns"><a class="wa" href="https://wa.me/5491127520419?text=Hola%201dz%2C%20vengo%20de%20la%20app%20y%20quiero%20info%20sobre%20los%20planes" target="_blank" rel="noopener">WhatsApp<small>11 2752-0419</small></a><a class="ig" href="https://instagram.com/1diaalavez9" target="_blank" rel="noopener">Instagram<small>@1diaalavez9</small></a></div></div>`;
-  try{ if(MYCOACH && ME) h += `<div id="vidBox"></div>`; }catch(e){}
   $("entRut").innerHTML = h; bindPush();
   try{ if(MYCOACH && ME) renderVidBox(); }catch(e){}
   save();
@@ -2752,6 +2780,7 @@ function scheduleRestPush(secs, at, test){
   restMark(at);
   fetch(pushFn(), {method:"POST", keepalive:true, headers:{"Content-Type":"application/json", "apikey":SB_KEY}, body:JSON.stringify({sub, secs, at, title: test ? "🔔 Así vas a ver el aviso" : "⏱ ¡Terminó el descanso!", body: test ? "Listo, ya está funcionando." : "Volvé a entrenar 💪"})}).catch(() => {});
 }
+function vidSlot(){ try{ return (MYCOACH && ME) ? `<div id="vidBox"></div>` : ""; }catch(e){ return ""; } }
 function pushCard(){
   if(!pushOk()) return isIOS && !isStandalone() ? `<div class="banner" style="margin-top:10px;font-size:.85rem">🔔 Para recibir el aviso de fin de descanso en iPhone: tocá Compartir → <b>Agregar a pantalla de inicio</b> y abrí la app desde ahí.</div>` : "";
   return pushOn() ? `<div class="card" style="margin-top:10px;padding:10px 14px"><div class="kv"><span style="font-size:.9rem">🔔 Aviso de descanso <b>activado</b></span><span><button class="ghost" id="pushTest">Probar</button> <button class="ghost" id="pushOff">Quitar</button></span></div></div>`
@@ -3226,7 +3255,7 @@ function fillCoach(){
     const isCloud = !local;
     return `<option value="${esc(n)}"${n===CS.n?" selected":""}>${x&&x<todayK()?"⚠️ ":""}${esc(n)}${x?" · antro "+dLabel(x):""}${isCloud?" ☁️":""}</option>`;
   }).join("");
-  $("cName").value = CS.n; $("cMsg").value = CS.msg; $("cGoalK").value = CS.k || ""; $("cMP").value = CS.mp || ""; $("cMC").value = CS.mc || ""; $("cMG").value = CS.mg || ""; macHint();
+  $("cName").value = CS.n; $("cMsg").value = CS.msg; $("cGoalK").value = CS.k || ""; $("cMP").value = CS.mp || ""; $("cMC").value = CS.mc || ""; $("cMG").value = CS.mg || ""; macHint(); cbFill();
   $("cModE").checked = !!CS.mod.e; $("cModC").checked = !!CS.mod.c; $("cModA").checked = !!CS.mod.a;
   const p = CS.p; $("cPName").value = p.name; $("cStart").value = p.start; $("cWeeks").value = p.weeks;
   $("cDl").value = (p.dl||[]).join(","); $("cDm").value = p.dm; $("cDn").value = p.dn||""; $("cRir").checked = !!p.rir;
@@ -3235,6 +3264,7 @@ function fillCoach(){
   $("cAnBox").style.display = CS.mod.a ? "" : "none";
 }
 function readCoach(){
+  if($("cbAge")) cbRead();
   CS.n = $("cName").value.trim(); CS.msg = $("cMsg").value.trim(); CS.mp = +$("cMP").value || ""; CS.mc = +$("cMC").value || ""; CS.mg = +$("cMG").value || "";
   CS.k = +$("cGoalK").value || ((CS.mp||CS.mc||CS.mg) ? Math.round((+CS.mp||0)*4 + (+CS.mc||0)*4 + (+CS.mg||0)*9) : "");
   CS.nx = $("cNx").value || ""; CS.nxt = $("cNxt").value.trim();
@@ -3277,6 +3307,16 @@ function macHint(){ const p=+$("cMP").value||0, c=+$("cMC").value||0, g=+$("cMG"
   $("cMacHint").innerHTML = `Tus macros suman <b>${mk.toLocaleString("es-AR")} kcal</b>` + (k ? (Math.abs(k-mk) > 50 ? ` · ⚠️ distinto del objetivo (${k.toLocaleString("es-AR")})` : " ✓") : " · se usa como objetivo de calorías");
 }
 ["cGoalK","cMP","cMC","cMG"].forEach(id => $(id).addEventListener("input", macHint));
+function cbFill(){ const b = CS.cb || {}; $("cbSex").value = b.sex||"f"; $("cbAge").value = b.age||""; $("cbW").value = b.w||""; $("cbH").value = b.h||""; $("cbAct").value = b.act||"1.55"; $("cbObj").value = b.obj||"keep"; $("cbRes").innerHTML = ""; }
+function cbRead(){ CS.cb = {sex:$("cbSex").value, age:$("cbAge").value, w:$("cbW").value, h:$("cbH").value, act:$("cbAct").value, obj:$("cbObj").value}; }
+$("cbGo").onclick = () => {
+  cbRead(); const b = CS.cb, e = estKcal(b.sex,b.age,b.w,b.h,b.act,b.obj);
+  if(!e){ $("cbRes").textContent = "Completá edad, peso y altura."; return; }
+  const m = calcAutoMacros(+b.w, e.goal);
+  $("cGoalK").value = e.goal; $("cMP").value = m.p; $("cMC").value = m.c; $("cMG").value = m.g; macHint();
+  $("cbRes").innerHTML = adjTxt(e,b.obj) + `<br>Completé calorías y macros: P ${m.p} g · C ${m.c} g · G ${m.g} g. Podés cambiarlos a mano.`;
+};
+["cbSex","cbAge","cbW","cbH","cbAct","cbObj"].forEach(id => $(id).addEventListener("change", cbRead));
 $("cAddDay").onclick = () => { const L = "ABCDEFGH"; CS.p.days.push({n:"Día "+(L[CS.p.days.length]||CS.p.days.length+1), it:[]}); renderCDays(); };
 $("cModA").onchange = () => { $("cAnBox").style.display = $("cModA").checked ? "" : "none"; };
 $("cSel").onchange = () => { readCoach(); const n = $("cSel").value;
@@ -3849,8 +3889,9 @@ async function renderVidBox(){
   const el2 = $("vidBox"); if(!el2) return;
   if(r.error){ el2.innerHTML = `<div class="card"><h3 style="font-size:1rem">🎥 ¿Querés que te corrija un ejercicio?</h3><p style="font-size:.85rem;color:var(--muted)">Mandale el video a ${esc(MYCOACH.name)} por WhatsApp.</p>${vidWaBtn()}</div>`; return; }
   const L = r.data || [], pend = L.filter(v => !v.feedback_at).length, full = pend >= VID_MAX_PEND;
-  el2.innerHTML = `<div class="card"><h3 style="font-size:1rem">🎥 Mandale un video a ${esc(MYCOACH.name)}</h3>
-    <p style="font-size:.82rem;color:var(--muted)">Para que te corrija la técnica. Hasta ${VID_MAX_S} segundos por video. Podés tener ${VID_MAX_PEND} esperando corrección.</p>
+  const vOpen = window._vidOpen || pend>0 ? " open" : "";
+  el2.innerHTML = `<details class="card" id="vidDet"${vOpen}><summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px"><b style="font-size:1rem">🎥 Mandale un video a ${esc(MYCOACH.name)}</b>${pend?`<span class="badge" style="background:#fdf1e3;color:#b8590a">${pend} esperando</span>`:'<span style="color:var(--muted);font-size:.8rem">tocá para abrir ▾</span>'}</summary>
+    <p style="font-size:.82rem;color:var(--muted);margin-top:8px">Para que te corrija la técnica. Hasta ${VID_MAX_S} segundos por video. Podés tener ${VID_MAX_PEND} esperando corrección.</p>
     <div class="field"><label>Ejercicio (opcional)</label><input id="vidEx" placeholder="Ej: sentadilla" maxlength="60"></div>
     <div class="field"><label>¿Qué querés que mire? (opcional)</label><textarea class="ta" id="vidNote" maxlength="300" placeholder="Ej: no sé si estoy bajando bien"></textarea></div>
     <input type="file" id="vidFile" accept="video/*" hidden>
@@ -3858,8 +3899,9 @@ async function renderVidBox(){
     <div id="vidMsg" style="font-size:.85rem;margin-top:8px">${full?`Ya tenés ${VID_MAX_PEND} videos esperando corrección. Cuando ${esc(MYCOACH.name)} los corrija, podés mandar más.`:""}</div>
     ${full?"":`<p style="font-size:.76rem;color:var(--muted);margin-top:8px">¿No te sube? Mandalo por WhatsApp:</p>${vidWaBtn()}`}
     ${L.length ? `<h4 style="margin-top:14px">Mis videos</h4>` + L.map(v => `<div class="hist"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span><b>${vidDate(v.created_at)} · ${esc(v.exercise||"Video")}</b> ${v.feedback_at?'<span class="badge">corregido</span>':'<span class="badge" style="background:#fdf1e3;color:#b8590a">esperando</span>'}</span><button class="ghost" data-vmydel="${v.id}" style="width:auto;margin:0;padding:4px 10px;font-size:.78rem;color:var(--muted)" title="Borrar">🗑</button></div>${v.note?`<small style="color:var(--muted)">💬 ${esc(v.note)}</small><br>`:""}${v.feedback?`<div class="note2" style="margin-top:6px">✅ <b>Corrección:</b> ${esc(v.feedback).replace(/\n/g,"<br>")}</div>`:""}${!v.path&&v.feedback?`<small style="color:var(--muted)">El video se borró para liberar espacio.</small>`:""}</div>`).join("") : ""}
-  </div>`;
+  </details>`;
   window._vidRows = L;
+  const vd = $("vidDet"); if(vd) vd.addEventListener("toggle", () => { window._vidOpen = vd.open; });
   $("vidPick").onclick = () => $("vidFile").click();
   $("vidFile").onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if(f) vidUpload(f); };
   el2.querySelectorAll("[data-vmydel]").forEach(b => b.onclick = async () => {
