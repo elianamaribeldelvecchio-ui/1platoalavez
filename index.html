@@ -2136,7 +2136,7 @@ function suggest(it, dl){
 /* ---------- run helpers ---------- */
 const isRun = d => d && (d.t === "run" || d.t === "walk");
 const isWalk = d => d && d.t === "walk";
-const APP_VER = "v79";
+const APP_VER = "v80";
 const fmtT = sec => { sec = Math.round(sec||0); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), x = sec%60; return (h?h+":"+String(m).padStart(2,"0"):m)+":"+String(x).padStart(2,"0"); };
 const pace = r => r && r.km > 0 && r.sec > 0 ? fmtT(r.sec / r.km) + "/km" : "";
 const runTxt = r => [r.km ? fmtN(r.km)+" km" : "", r.sec ? "en "+fmtT(r.sec) : "", pace(r) ? "("+pace(r)+")" : "", r.rpe ? "· RPE "+r.rpe : "", r.fc ? "· FC "+r.fc : ""].filter(Boolean).join(" ");
@@ -2376,7 +2376,7 @@ function renderEnt(){
   }
   S.draft.skip = S.draft.skip || {};
   const dl = isDl(w), d = p.days[selDay];
-  let h = `<div class="card"><div class="kv"><div><h3>${esc(p.name)}</h3><small>${w===0?"Empieza el "+dLabel(p.start):"Semana "+w+" de "+p.weeks}</small></div>${dl?'<span class="badge">DESCARGA</span>':""}</div></div>`;
+  let h = `<div class="card"><div class="kv"><div><h3>${esc(p.name)}</h3><small>${w===0?"Empieza el "+dLabel(p.start):"Semana "+w+" de "+p.weeks}</small></div>${dl?'<span class="badge">DESCARGA</span>':""}</div></div>` + pushCard();
   if(dl && p.dm==="wod" && !wodAnyway){
     $("entRut").innerHTML = h + `<div class="banner wod">💪 <b>Semana de WOD presencial con 1dz.</b><br>Esta semana entrenás en el gym con tu entrenadora.${p.dn?"<br>"+esc(p.dn):""}</div><button class="btn sec wide" id="wodAny">Igual quiero registrar mi rutina</button>`;
     $("wodAny").onclick = () => { wodAnyway = true; renderEnt(); }; return;
@@ -2434,7 +2434,7 @@ if(!p.own) h += `<div class="card" style="border:2px dashed var(--line)"><p styl
   if(S.train.length) h += `<button class="btn sec wide" id="goHis">📂 Ver historial completo (${S.train.length})</button>`;
   if(p.own) h += `<div class="card cta" style="margin-top:8px"><h3>¿Querés un plan a tu medida?</h3><p>Entrenamiento, nutrición y acompañamiento personalizado con 1dz.</p><div class="cta-btns"><a class="wa" href="https://wa.me/5491127520419?text=Hola%201dz%2C%20vengo%20de%20la%20app%20y%20quiero%20info%20sobre%20los%20planes" target="_blank" rel="noopener">WhatsApp<small>11 2752-0419</small></a><a class="ig" href="https://instagram.com/1diaalavez9" target="_blank" rel="noopener">Instagram<small>@1diaalavez9</small></a></div></div>`;
   try{ if(MYCOACH && ME) h += `<div id="vidBox"></div>`; }catch(e){}
-  $("entRut").innerHTML = h;
+  $("entRut").innerHTML = h; bindPush();
   try{ if(MYCOACH && ME) renderVidBox(); }catch(e){}
   save();
 }
@@ -2709,6 +2709,45 @@ function saveSession(){
   toast(ed ? "Cambios guardados ✓" : run ? "¡Run guardado! 🏃" : "¡Entrenamiento guardado! 💪");
 }
 
+/* ---------- aviso de fin de descanso (notificación push) ---------- */
+const VAPID_PUB = "BGU1zpyUc9Zrs_wsZB-L1ldkn2SMNWHG0Coi-sBsTJ5F-Ow6XV3J8cA238QNOAYU9krLsNHMhYXn4QtfpEFP4MI";
+const pushFn = () => SB_URL + "/functions/v1/rest-push";
+const pushOk = () => ("serviceWorker" in navigator) && ("PushManager" in window) && ("Notification" in window);
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+const getPushSub = () => { try{ return JSON.parse(localStorage.getItem("1dz.push")||"null"); }catch(e){ return null; } };
+const pushOn = () => !!getPushSub() && pushOk() && Notification.permission === "granted";
+const b64ToU8 = b => { const p = "=".repeat((4 - b.length % 4) % 4), r = atob((b+p).replace(/-/g,"+").replace(/_/g,"/")); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+async function enablePush(){
+  try{
+    if(!pushOk()){ toast(isIOS && !isStandalone() ? "En iPhone, primero agregá la app a la pantalla de inicio (Compartir → Agregar a inicio) y abrila desde ahí" : "Este celular no permite avisos desde la app"); return false; }
+    const perm = await Notification.requestPermission();
+    if(perm !== "granted"){ toast("Para recibir el aviso, permití las notificaciones de la app"); return false; }
+    const reg = await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error("sw")), 8000))]);
+    let sub = await reg.pushManager.getSubscription();
+    if(!sub) sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:b64ToU8(VAPID_PUB)});
+    localStorage.setItem("1dz.push", JSON.stringify(sub.toJSON())); toast("Aviso de descanso activado 🔔"); return true;
+  }catch(e){ toast("No se pudo activar el aviso. Probá de nuevo."); return false; }
+}
+function disablePush(){ try{ localStorage.removeItem("1dz.push"); }catch(e){} toast("Aviso de descanso desactivado"); }
+async function restMark(at){ try{ const c = await caches.open("1dz-rest"); if(at) await c.put("cur", new Response(String(at))); else await c.delete("cur"); }catch(e){} }
+async function closeRestNotifs(){ try{ const reg = await navigator.serviceWorker.getRegistration(); if(!reg) return; (await reg.getNotifications({tag:"1dz-rest"})).forEach(n => n.close()); }catch(e){} }
+function scheduleRestPush(secs, at, test){
+  const sub = getPushSub(); if(!sub || !pushOn()) return;
+  restMark(at);
+  fetch(pushFn(), {method:"POST", keepalive:true, headers:{"Content-Type":"application/json", "apikey":SB_KEY}, body:JSON.stringify({sub, secs, at, title: test ? "🔔 Así vas a ver el aviso" : "⏱ ¡Terminó el descanso!", body: test ? "Listo, ya está funcionando." : "Volvé a entrenar 💪"})}).catch(() => {});
+}
+function pushCard(){
+  if(!pushOk()) return isIOS && !isStandalone() ? `<div class="banner" style="margin-top:10px;font-size:.85rem">🔔 Para recibir el aviso de fin de descanso en iPhone: tocá Compartir → <b>Agregar a pantalla de inicio</b> y abrí la app desde ahí.</div>` : "";
+  return pushOn() ? `<div class="card" style="margin-top:10px;padding:10px 14px"><div class="kv"><span style="font-size:.9rem">🔔 Aviso de descanso <b>activado</b></span><span><button class="ghost" id="pushTest">Probar</button> <button class="ghost" id="pushOff">Quitar</button></span></div></div>`
+    : `<button class="btn sec wide" id="pushOn" style="margin-top:10px">🔔 Avisarme cuando termine el descanso</button>`;
+}
+function bindPush(){
+  const on = $("pushOn"), off = $("pushOff"), t = $("pushTest");
+  if(on) on.onclick = async () => { if(await enablePush()) renderEnt(); };
+  if(off) off.onclick = () => { disablePush(); renderEnt(); };
+  if(t) t.onclick = () => { scheduleRestPush(5, Date.now()+5000, true); toast("Bloqueá el celu o cambiá de app: en 5 segundos te llega el aviso"); };
+}
 /* ---------- temporizador de descanso ---------- */
 let tmr = null, tAt = 0;
 const CUES = {
@@ -2722,12 +2761,12 @@ let lastCue = "";
 function pickCue(b){ const a = CUES[b] || CUES[""]; let c, n = 0; do{ c = a[Math.floor(Math.random()*a.length)]; }while(c===lastCue && a.length>1 && ++n<6); lastCue = c; return c; }
 let tEnd = null;
 function startTimer(s, b, onEnd){ stopTimer(); tAt = Date.now() + s*1000; tEnd = onEnd||null; const w = !!onEnd; $("timer").classList.toggle("work", w); $("timerLbl").textContent = w ? "💪 Dale" : "⏱ Descanso"; $("timerCue").textContent = w ? "Tiempo de trabajo: mantené el ritmo." : pickCue(b||""); $("timer").classList.add("on");
-  if(!w){ try{ localStorage.setItem("1dz.rest", JSON.stringify({at:tAt, b:b||""})); }catch(e){} }
+  if(!w){ try{ localStorage.setItem("1dz.rest", JSON.stringify({at:tAt, b:b||""})); }catch(e){} scheduleRestPush(s, tAt); }
   tick(); tmr = setInterval(tick, 500); }
 function tick(){ const left = Math.max(0, Math.ceil((tAt - Date.now())/1000)); $("timerT").textContent = Math.floor(left/60)+":"+String(left%60).padStart(2,"0");
-  if(left<=0){ const cb = tEnd; stopTimer(); try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){} if(cb) cb(); else toast("¡A la próxima serie!"); } }
-function stopTimer(){ clearInterval(tmr); tmr = null; tEnd = null; $("timer").classList.remove("on","work"); try{ localStorage.removeItem("1dz.rest"); }catch(e){} }
-function resumeTimer(){ if(tmr){ tick(); return; } let o = null; try{ o = JSON.parse(localStorage.getItem("1dz.rest")||"null"); }catch(e){} if(!o || !o.at) return;
+  if(left<=0){ const cb = tEnd; stopTimer(true); try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){} if(cb) cb(); else toast("¡A la próxima serie!"); } }
+function stopTimer(natural){ clearInterval(tmr); tmr = null; tEnd = null; $("timer").classList.remove("on","work"); try{ localStorage.removeItem("1dz.rest"); }catch(e){} if(!(natural === true && document.hidden)){ restMark(0); closeRestNotifs(); } }
+function resumeTimer(){ closeRestNotifs(); if(tmr){ tick(); return; } let o = null; try{ o = JSON.parse(localStorage.getItem("1dz.rest")||"null"); }catch(e){} if(!o || !o.at) return;
   if(o.at <= Date.now()){ try{ localStorage.removeItem("1dz.rest"); }catch(e){} return; }
   tAt = o.at; tEnd = null; $("timer").classList.remove("work"); $("timerLbl").textContent = "⏱ Descanso"; $("timerCue").textContent = pickCue(o.b||""); $("timer").classList.add("on"); tick(); tmr = setInterval(tick, 500); }
 document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") resumeTimer(); });
